@@ -4,5 +4,8 @@
   "devDependencies": {
     "cf": "1.4.0",
     "wrangler": "4.177.0"
+  },
+  "dependencies": {
+    "shiki": "^4.8.3"
   }
 }

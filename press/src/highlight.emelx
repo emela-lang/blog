@@ -46,8 +46,8 @@ const KEYWORDS: List[String] = [
   "with",
 ]
 
-# Dark is the palette of beryl.vim. Light has the same hues, dark enough to read.
-const STYLE: String = """
+## The CSS for `colored`. Dark is the palette of beryl.vim. Light has the same hues, dark enough to read.
+pub const STYLE: String = """
   .hl-keyword { color: light-dark(#107460, #5fd9bc); }
   .hl-failure { color: light-dark(#a8324a, #f28b9b); }
   .hl-type { color: light-dark(#7d5a00, #f2c46d); }
@@ -63,12 +63,17 @@ pub fn highlight() -> Plugin {
     style: STYLE,
     block: |block| block match {
       CodeBlock(language: Some(name), code: source) where is_emela(name) -> {
-        pieces = read(source.chars(), [Code("")], []).map(piece)
-        Some(<pre><code class="language-#{name}">{Html.concat(pieces)}</code></pre>)
+        Some(colored(name, read(source.chars(), [Code("")], [])))
       }
       _ -> None
     },
   )
+}
+
+## The block for code in `language`, which `tokens` are.
+pub fn colored(language: String, tokens: List[Token]) -> Html {
+  pieces = tokens.map(piece)
+  <pre><code class="language-#{language}">{Html.concat(pieces)}</code></pre>
 }
 
 fn is_emela(language: String) -> Bool {
@@ -83,8 +88,8 @@ fn piece(token: Token) -> Html {
   }
 }
 
-# `class` is empty for text without a color.
-type Token(class: String, text: String)
+## `class` is empty for text without a color, or one of those in `STYLE` without its `hl-`.
+pub type Token(class: String, text: String)
 
 # What the characters are part of.
 enum Place {

@@ -5,8 +5,10 @@ import Press.Highlight.{highlight}
 import Press.Plugin.{Plugin}
 import Std.Env.{Env}
 
+import Shiki.{shiki}
+
 pub fn plugins() -> List[Plugin] uses { Env } {
   env <- Env
   # Without a token, GitHub answers 60 times an hour.
-  [highlight(), github_card(env.get("GITHUB_TOKEN"))]
+  [highlight(), shiki(), github_card(env.get("GITHUB_TOKEN"))]
 }

@@ -13,5 +13,5 @@ import Markdown.{Block}
 ## line on Stderr and None. `style` is the CSS for that HTML.
 pub type Plugin(
   style: String,
-  block: fn(Block) -> Option[Html] fails {} uses { Clock, Http, Stderr },
+  block: fn(Block) -> Option[Html] fails {} uses { Async, Clock, Http, Io, Stderr },
 )

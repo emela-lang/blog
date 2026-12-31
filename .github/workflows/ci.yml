@@ -27,6 +27,7 @@ jobs:
           node-version: 24
       - name: Install the Pomes
         run: for pome in press site build; do (cd "$pome" && emela pome install); done
+      - run: npm ci --ignore-scripts
       - run: emela run build/src/ci.emel
         env:
           GITHUB_TOKEN: ${{ github.token }}
