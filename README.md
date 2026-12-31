@@ -39,8 +39,9 @@ Code in a fence with the language `emel` gets the colors of
 ### Cards
 
 A paragraph with nothing but the address of a repository, `<https://github.com/emela-lang/cidery>`, becomes
-a card with its description. GitHub is asked for that when the site is made. If it does not answer, there
-is a warning, and the page has the link.
+a card like a pinned one on GitHub. GitHub is asked for its text and numbers when the site is made, so they
+are those of that day. If it does not answer, there is a warning, and the page has the link. GitHub does not
+know Emela, so the card counts the files of Emela itself.
 
 ## See it
 
