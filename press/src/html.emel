@@ -239,9 +239,27 @@ pub fn code(
 
 pub fn span(
   class: fn() -> String fails {} uses {} = || "",
+  style: fn() -> String fails {} uses {} = || "",
   children: List[fn() -> Html fails {} uses {}],
 ) -> Html {
-  element("span", [optional("class", class())], children)
+  element("span", [optional("class", class()), optional("style", style())], children)
+}
+
+## An icon of one path, `d`, in a square of 16, in the color of the text. Without a `label` it is hidden
+## from those who do not see it.
+pub fn icon(
+  label: fn() -> String fails {} uses {} = || "",
+  d: fn() -> String fails {} uses {},
+) -> Html {
+  name = label()
+  for_all = if name == "" {
+    [attribute("aria-hidden", "true")]
+  } else {
+    [attribute("role", "img"), attribute("aria-label", name)]
+  }
+  size = [attribute("viewBox", "0 0 16 16"), attribute("width", "16"), attribute("height", "16")]
+  shape = element("path", [attribute("d", d())], [])
+  element("svg", for_all.append(size).append([attribute("fill", "currentColor")]), [|| shape])
 }
 
 pub fn em(

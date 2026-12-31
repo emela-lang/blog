@@ -7,37 +7,134 @@ import Std.Http.Request
 import Std.Http.Request.{Get, Request}
 import Std.Json
 import Std.Json.{SyntaxError}
+import Std.Map
+import Std.Map.{Map}
 import Std.Process.{Stderr}
 import Std.Task
 
-import Html.{Html, a, span, strong, text}
+import Html
+import Html.{Html, a, icon, p, span, strong, text}
 import Markdown.{Link, Paragraph, Text}
 import Plugin.{Plugin}
 
-# The variables are those of the site.
+# It looks like a pinned repository on GitHub, in the colors of the site, whose variables these are.
 const STYLE: String = """
   .github-card {
     display: block;
     margin: 1.5rem 0;
-    padding: 0.8rem 1rem;
+    padding: 1rem;
     border: 1px solid light-dark(#a9e3d6, #2a433e);
     border-radius: 6px;
-    background: var(--surface);
     color: var(--muted);
-    font-size: 0.9rem;
+    font-size: 0.85rem;
+    line-height: 1.5;
     text-decoration: none;
   }
   .github-card:hover { border-color: var(--link); }
-  .github-card strong { display: block; color: var(--link); font-size: 1rem; }
+  .github-card p { margin: 0.5rem 0 0; }
+  .github-card svg { flex: none; }
+  .github-card-name, .github-card-facts, .github-card-facts > span {
+    display: flex;
+    align-items: center;
+  }
+  .github-card-name { gap: 0.5rem; }
+  .github-card-title { color: var(--link); font-size: 1rem; }
+  .github-card-kind {
+    flex: none;
+    padding: 0 0.5em;
+    border: 1px solid light-dark(#a9e3d6, #2a433e);
+    border-radius: 1em;
+    font-size: 0.75rem;
+  }
+  .github-card-facts { flex-wrap: wrap; gap: 0 1rem; margin-top: 0.5rem; }
+  .github-card-facts > span { gap: 0.25rem; }
+  .github-card-language {
+    width: 0.75rem;
+    height: 0.75rem;
+    border: 1px solid light-dark(#0003, #fff3);
+    border-radius: 50%;
+    box-sizing: border-box;
+  }
   """
+
+# Octicons, (c) GitHub Inc., under the MIT License: https://github.com/primer/octicons
+const REPO: String = "M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z"
+
+const STAR: String = "M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Zm0 2.445L6.615 5.5a.75.75 0 0 1-.564.41l-3.097.45 2.24 2.184a.75.75 0 0 1 .216.664l-.528 3.084 2.769-1.456a.75.75 0 0 1 .698 0l2.77 1.456-.53-3.084a.75.75 0 0 1 .216-.664l2.24-2.183-3.096-.45a.75.75 0 0 1-.564-.41L8 2.694Z"
+
+const FORK: String = "M5 5.372v.878c0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75v-.878a2.25 2.25 0 1 1 1.5 0v.878a2.25 2.25 0 0 1-2.25 2.25h-1.5v2.128a2.251 2.251 0 1 1-1.5 0V8.5h-1.5A2.25 2.25 0 0 1 3.5 6.25v-.878a2.25 2.25 0 1 1 1.5 0ZM5 3.25a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0Zm6.75.75a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm-3 8.75a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0Z"
+
+# Those of https://github.com/github-linguist/linguist, for the languages that a card here may have.
+const LANGUAGES: List[(String, String)] = [
+  ("Astro", "#ff5a03"),
+  ("C", "#555555"),
+  ("C#", "#7355dd"),
+  ("C++", "#f34b7d"),
+  ("CSS", "#663399"),
+  ("Clojure", "#db5855"),
+  ("Dart", "#00b4ab"),
+  ("Dockerfile", "#384d54"),
+  ("Elixir", "#8847b9"),
+  ("Elm", "#60b5cc"),
+  # Not one of GitHub: the green of the logo.
+  ("Emela", "#24c0a1"),
+  ("Erlang", "#b83998"),
+  ("F#", "#b845fc"),
+  ("Gleam", "#ffaff3"),
+  ("Go", "#00add8"),
+  ("HCL", "#844fba"),
+  ("HTML", "#e34c26"),
+  ("Haskell", "#5e5086"),
+  ("Java", "#b07219"),
+  ("JavaScript", "#f1e05a"),
+  ("Julia", "#a270ba"),
+  ("Kotlin", "#a97bff"),
+  ("Lean", "#3d6ac9"),
+  ("Lua", "#000080"),
+  ("Luau", "#00a2ff"),
+  ("MDX", "#fcb32c"),
+  ("Makefile", "#427819"),
+  ("MoonBit", "#b92381"),
+  ("Nix", "#7e7eff"),
+  ("OCaml", "#ef7a08"),
+  ("PHP", "#4f5d95"),
+  ("PureScript", "#1d222d"),
+  ("Python", "#3572a5"),
+  ("Ruby", "#701516"),
+  ("Rust", "#dea584"),
+  ("Scala", "#c22d40"),
+  ("Shell", "#89e051"),
+  ("Svelte", "#ff3e00"),
+  ("Swift", "#f05138"),
+  ("TypeScript", "#3178c6"),
+  ("Vim script", "#199f4b"),
+  ("Vue", "#41b883"),
+  ("WebAssembly", "#04133b"),
+  ("Zig", "#ec915c"),
+]
 
 const TIMEOUT_MS: Int = 10000
 
-type Repository(full_name: String, description: Option[String], private: Bool)
+type Repository(
+  full_name: String,
+  description: Option[String],
+  language: Option[String],
+  stargazers_count: Int,
+  forks_count: Int,
+  archived: Bool,
+  private: Bool,
+)
   derive Decode
 
-# `message` tells why there is no card.
-error NoRepository(message: String)
+# `size` is in bytes, and a directory has none.
+type File(path: String, size: Option[Int])
+  derive Decode
+
+type Files(tree: List[File])
+  derive Decode
+
+# `message` tells why GitHub has nothing to show.
+error NoAnswer(message: String)
 
 ## Makes a card of a paragraph that is only `<https://github.com/owner/name>`. GitHub answers more often
 ## with a `token`.
@@ -54,10 +151,55 @@ pub fn github_card(token: Option[String]) -> Plugin {
 }
 
 fn card(url: String, repository: Repository) -> Html {
+  (owner, name) = repository.full_name.split("/") match {
+    [owner, name] -> (owner, name)
+    _             -> ("", repository.full_name)
+  }
+  about = repository.description.or("")
+  facts = [
+    repository.language.map(language),
+    count("Stars", STAR, repository.stargazers_count),
+    count("Forks", FORK, repository.forks_count),
+  ].filter_map(|fact| fact)
   <a class="github-card" href={url}>
-    <strong>#{repository.full_name}</strong>
-    <span>#{repository.description.or("")}</span>
+    <span class="github-card-name">
+      <icon d={REPO} />
+      <span class="github-card-title">#{owner}/<strong>#{name}</strong></span>
+      <span
+        class="github-card-kind"
+      >#{if repository.archived { "Public archive" } else { "Public" }}</span>
+    </span>
+    {if about == "" { Html.concat([]) } else { <p>#{about}</p> }}
+    {if facts.is_empty() {
+      Html.concat([])
+    } else {
+      <span class="github-card-facts">{Html.concat(facts)}</span>
+    }}
   </a>
+}
+
+fn language(name: String) -> Html {
+  color = LANGUAGES.find(|(known, _)| known == name).map(|(_, color)| color).or("currentColor")
+  <span><span class="github-card-language" style="background: #{color}"></span>#{name}</span>
+}
+
+# GitHub leaves out a zero too.
+fn count(label: String, shape: String, number: Int) -> Option[Html] {
+  if number == 0 { None } else { Some(<span><icon label d={shape} />#{short(number)}</span>) }
+}
+
+# `63`, `1.2k`, `15k`.
+fn short(number: Int) -> String {
+  tenths = (number + 50) / 100
+  if number < 1000 {
+    "#{number}"
+  } else if tenths < 100 && tenths % 10 != 0 {
+    "#{tenths / 10}.#{tenths % 10}k"
+  } else if tenths < 100 {
+    "#{tenths / 10}k"
+  } else {
+    "#{(number + 500) / 1000}k"
+  }
 }
 
 # `owner/name`, if `url` is the address of a repository and not of something in it.
@@ -82,17 +224,47 @@ fn is_name(name: String) -> Bool {
 fn ask(path: String, token: Option[String]) -> Option[Repository] uses { Clock, Http, Stderr } {
   err <- Stderr
   {
-    answer = Task.timeout(TIMEOUT_MS, || fetch(path, token))
-    Some(answer.or_fail(NoRepository(message: "GitHub took too long")))
+    repository: Repository = get(path, token)
+    # The token may see more than the readers of the blog.
+    if repository.private {
+      fail NoAnswer(message: "it is private")
+    }
+    language = main_language(path, token, repository.language) escape {
+      NoAnswer(message:) -> {
+        err.print_line("warning: the language of #{path} is that of GitHub: #{message}")
+        repository.language
+      }
+    }
+    Some(Repository(language:, ..repository))
   } escape {
-    NoRepository(message:) -> {
+    NoAnswer(message:) -> {
       err.print_line("warning: no card for #{path}: #{message}")
       None
     }
   }
 }
 
-fn fetch(path: String, token: Option[String]) -> Repository fails NoRepository uses { Http } {
+# GitHub does not know Emela, so this counts it the way GitHub counts the others: the language with the most
+# bytes is the main one, which is `known` among those that GitHub knows.
+fn main_language(path: String, token: Option[String], known: Option[String]) -> Option[String]
+  fails NoAnswer
+  uses { Clock, Http } {
+  files: Files = get("#{path}/git/trees/HEAD?recursive=1", token)
+  emela = files.tree.filter(|file| {
+    file.path.ends_with(".emel") || file.path.ends_with(".emelx")
+  }).map(|file| file.size.or(0)).fold(from: 0, f: |sum, size| sum + size)
+  if emela == 0 {
+    known
+  } else {
+    others: Map[String, Int] = get("#{path}/languages", token)
+    if others.values().all(|size| size < emela) { Some("Emela") } else { known }
+  }
+}
+
+# The answer of GitHub about `path`, which begins with `owner/name`.
+fn get[A: Decode](path: String, token: Option[String]) -> A
+  fails NoAnswer
+  uses { Clock, Http } {
   http <- Http
   plain = Request.new(Get, "https://api.github.com/repos/#{path}").add_header(
     "accept",
@@ -102,28 +274,22 @@ fn fetch(path: String, token: Option[String]) -> Repository fails NoRepository u
     Some(token) where token != "" -> plain.add_header("authorization", "Bearer #{token}")
     _                             -> plain
   }
-  repository: Repository = {
-    response = http.send(request)
+  {
+    answer = Task.timeout(TIMEOUT_MS, || http.send(request))
+    response = answer.or_fail(NoAnswer(message: "GitHub took too long"))
     if response.status != 200 {
-      fail NoRepository(message: "GitHub answered #{response.status}")
+      fail NoAnswer(message: "GitHub answered #{response.status}")
     }
     Json.decode(response.body)
   } escape {
-    InvalidUrl(url:)               -> fail NoRepository(message: "#{url} is not a URL")
-    ConnectionFailed(message:, ..) -> fail NoRepository(message:)
-    ResponseNotText(..)            -> fail NoRepository(message: "the answer is not text")
-    SyntaxError(message:, ..) -> {
-      fail NoRepository(message: "the answer is not JSON: #{message}")
-    }
+    InvalidUrl(url:)               -> fail NoAnswer(message: "#{url} is not a URL")
+    ConnectionFailed(message:, ..) -> fail NoAnswer(message:)
+    ResponseNotText(..)            -> fail NoAnswer(message: "the answer is not text")
+    SyntaxError(message:, ..)      -> fail NoAnswer(message: "the answer is not JSON: #{message}")
     DecodeError(expected:, actual:, path:) -> {
-      fail NoRepository(
-        message: "the answer is not a repository: #{DecodeError(expected:, actual:, path:)}",
+      fail NoAnswer(
+        message: "the answer has another form: #{DecodeError(expected:, actual:, path:)}",
       )
     }
   }
-  # The token may see more than the readers of the blog.
-  if repository.private {
-    fail NoRepository(message: "it is private")
-  }
-  repository
 }

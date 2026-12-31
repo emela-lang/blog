@@ -17,13 +17,22 @@ const URL: String = "https://github.com/emela-lang/cidery"
 
 const LINK: String = "<p><a href=\"https://github.com/emela-lang/cidery\">https://github.com/emela-lang/cidery</a></p>"
 
+const FACTS: String = "\"language\": \"Rust\", \"stargazers_count\": 1234, \"forks_count\": 0, \"archived\": false"
+
 # The HTML, the warnings, and what GitHub was asked, when its answer is `answer`.
 fn made(
   source: String,
   token: Option[String],
   answer: Option[Response],
 ) -> (String, String, List[Request]) {
-  server = TestServer(respond: |_, _| answer, sent: [])
+  server = TestServer(
+    respond: |request, _| if request.url.contains("/git/trees/") {
+      Some(Response.new(200, "{\"tree\": []}"))
+    } else {
+      answer
+    },
+    sent: [],
+  )
   with State(server), TestHttp, State(StderrText("")), TestStderr, SystemClock {
     html = Html.to_string(Render.render(Markdown.parse(source), |url| url, [github_card(token)]))
     server <- State[TestServer]
@@ -33,7 +42,7 @@ fn made(
 }
 
 fn repository(description: String, private: String) -> Option[Response] {
-  body = "{\"full_name\": \"emela-lang/cidery\", \"description\": #{description}, \"private\": #{private}, \"id\": 1}"
+  body = "{\"full_name\": \"emela-lang/cidery\", \"description\": #{description}, \"private\": #{private}, \"id\": 1, #{FACTS}}"
   Some(Response.new(200, body))
 }
 
@@ -41,26 +50,106 @@ fn repository(description: String, private: String) -> Option[Response] {
 fn a_card() {
   (html, warnings, sent) = made("<#{URL}>", None, repository("\"a <b>\"", "false"))
   assert html.starts_with("<a class=\"github-card\" href=\"#{URL}\">")
-  assert html.contains("<strong>emela-lang/cidery</strong>")
-  assert html.contains("a &lt;b&gt;")
+  assert html.contains(">emela-lang/<strong>cidery</strong><")
+  assert html.contains("<p>a &lt;b&gt;</p>")
+  assert html.contains(">Public<")
+  assert html.contains("style=\"background: #dea584\"></span>Rust<")
+  assert html.contains("aria-label=\"Stars\"") && html.contains(">1.2k<")
+  assert !html.contains("Forks")
   assert warnings == ""
-  assert sent.map(|request| request.url) == ["https://api.github.com/repos/emela-lang/cidery"]
+  assert sent.map(|request| request.url)
+    == [
+      "https://api.github.com/repos/emela-lang/cidery",
+      "https://api.github.com/repos/emela-lang/cidery/git/trees/HEAD?recursive=1",
+    ]
   assert sent.all(|request| request.header("authorization") == None)
 }
 
 @test
 fn without_a_description() {
   (html, warnings, _) = made("<#{URL}/>", None, repository("null", "false"))
-  assert html.contains("<strong>emela-lang/cidery</strong>")
+  assert html.contains(">emela-lang/<strong>cidery</strong><")
   assert warnings == ""
+}
+
+# The card and the warnings, when GitHub says Rust and answers this about the files and the languages.
+fn language_of(files: Option[Response], languages: String) -> (String, String) {
+  respond = |request: Request, _: Int| {
+    if request.url.contains("/git/trees/") {
+      files
+    } else if request.url.ends_with("/languages") {
+      Some(Response.new(200, languages))
+    } else {
+      repository("null", "false")
+    }
+  }
+  with (
+    State(TestServer(respond:, sent: [])),
+    TestHttp,
+    State(StderrText("")),
+    TestStderr,
+    SystemClock,
+  ) {
+    html = Render.render(Markdown.parse("<#{URL}>"), |url| url, [github_card(None)])
+    warnings <- State[StderrText]
+    (Html.to_string(html), warnings.get().text)
+  }
+}
+
+@test
+fn emela_is_a_language() {
+  files = Some(
+    Response.new(
+      200,
+      "{\"tree\": [{\"path\": \"src\"}, {\"path\": \"src/a.emel\", \"size\": 60}, {\"path\": \"b.emelx\", \"size\": 50}, {\"path\": \"c.rs\", \"size\": 900}]}",
+    ),
+  )
+  (html, _) = language_of(files, "{\"Rust\": 100, \"C\": 1}")
+  assert html.contains("background: #24c0a1\"></span>Emela<")
+  (html, _) = language_of(files, "{}")
+  assert html.contains("</span>Emela<")
+  (html, warnings) = language_of(files, "{\"Rust\": 110}")
+  assert html.contains("</span>Rust<") && warnings == ""
+}
+
+@test
+fn the_language_of_github_when_the_files_are_not_known() {
+  (html, warnings) = language_of(Some(Response.new(403, "")), "{}")
+  assert html.contains("</span>Rust<")
+  assert warnings.contains("the language of emela-lang/cidery") && warnings.contains("403")
+}
+
+@test
+fn few_facts() {
+  body = "{\"full_name\": \"a/b\", \"description\": null, \"private\": false, \"language\": null, \"stargazers_count\": 0, \"forks_count\": 0, \"archived\": true}"
+  (html, _, _) = made("<#{URL}>", None, Some(Response.new(200, body)))
+  assert html.contains(">Public archive<")
+  assert !html.contains("github-card-facts") && !html.contains("<p>")
+}
+
+@test
+fn numbers() {
+  [
+    ("7", "7"),
+    ("999", "999"),
+    ("1000", "1k"),
+    ("1949", "1.9k"),
+    ("9949", "9.9k"),
+    ("9950", "10k"),
+    ("15500", "16k"),
+  ].each(|(number, shown)| {
+    answer = "{\"full_name\": \"a/b\", \"description\": null, \"private\": false, \"language\": null, \"stargazers_count\": 0, \"forks_count\": #{number}, \"archived\": false}"
+    (html, _, _) = made("<#{URL}>", None, Some(Response.new(200, answer)))
+    assert html.contains("</svg>#{shown}</span>")
+  })
 }
 
 @test
 fn a_token() {
   (_, _, sent) = made("<#{URL}>", Some("t"), repository("null", "false"))
-  assert sent.map(|request| request.header("authorization")) == [Some("Bearer t")]
+  assert sent.all(|request| request.header("authorization") == Some("Bearer t"))
   (_, _, sent) = made("<#{URL}>", Some(""), repository("null", "false"))
-  assert sent.map(|request| request.header("authorization")) == [None]
+  assert sent.all(|request| request.header("authorization") == None)
 }
 
 @test
@@ -69,7 +158,7 @@ fn a_link_when_there_is_no_answer() {
     (None, "TestServer returned no response"),
     (Some(Response.new(404, "{}")), "GitHub answered 404"),
     (Some(Response.new(200, "<html>")), "not JSON"),
-    (Some(Response.new(200, "{}")), "not a repository"),
+    (Some(Response.new(200, "{}")), "another form"),
     (repository("\"secret\"", "true"), "it is private"),
   ].each(|(answer, reason)| {
     (html, warnings, _) = made("<#{URL}>", Some("t"), answer)
