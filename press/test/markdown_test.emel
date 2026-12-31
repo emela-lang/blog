@@ -3,7 +3,7 @@ import Markdown
 import Render
 
 fn html(source: String) -> String {
-  Html.to_string(Render.render(Markdown.parse(source), |url| "/x/#{url}"))
+  Html.to_string(Render.render(Markdown.parse(source), |url| "/x/#{url}", []))
 }
 
 @test

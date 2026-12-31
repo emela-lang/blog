@@ -1,0 +1,228 @@
+# Colors for the code of Emela in a post.
+#
+# It goes by the characters and knows no types, so an effect looks like any other type.
+
+import Html
+import Html.{Html, code, pre, span, text}
+import Markdown.{CodeBlock}
+import Plugin.{Plugin}
+
+const KEYWORDS: List[String] = [
+  "as",
+  "assert",
+  "break",
+  "by",
+  "const",
+  "derive",
+  "dyn",
+  "effect",
+  "else",
+  "ensure",
+  "enum",
+  "error",
+  "fails",
+  "fn",
+  "for",
+  "handler",
+  "if",
+  "impl",
+  "import",
+  "instead",
+  "layer",
+  "loop",
+  "match",
+  "opaque",
+  "provide",
+  "pub",
+  "scoped",
+  "self",
+  "Self",
+  "suspend",
+  "trait",
+  "type",
+  "use",
+  "uses",
+  "where",
+  "with",
+]
+
+# Dark is the palette of beryl.vim. Light has the same hues, dark enough to read.
+const STYLE: String = """
+  .hl-keyword { color: light-dark(#107460, #5fd9bc); }
+  .hl-failure { color: light-dark(#a8324a, #f28b9b); }
+  .hl-type { color: light-dark(#7d5a00, #f2c46d); }
+  .hl-function { color: light-dark(#1f5f8f, #7fbce8); }
+  .hl-constant { color: light-dark(#6b3fa8, #c9a6f5); }
+  .hl-string { color: light-dark(#9c4215, #f4a77a); }
+  .hl-comment { color: light-dark(#55635f, #7f9a93); font-style: italic; }
+  """
+
+## Colors the code blocks whose language is `emel`, `emelx` or `emela`.
+pub fn highlight() -> Plugin {
+  Plugin(
+    style: STYLE,
+    block: |block| block match {
+      CodeBlock(language: Some(name), code: source) where is_emela(name) -> {
+        pieces = read(source.chars(), [Code("")], []).map(piece)
+        Some(<pre><code class="language-#{name}">{Html.concat(pieces)}</code></pre>)
+      }
+      _ -> None
+    },
+  )
+}
+
+fn is_emela(language: String) -> Bool {
+  language == "emel" || language == "emelx" || language == "emela"
+}
+
+fn piece(token: Token) -> Html {
+  if token.class == "" {
+    text(token.text)
+  } else {
+    <span class="hl-#{token.class}">#{token.text}</span>
+  }
+}
+
+# `class` is empty for text without a color.
+type Token(class: String, text: String)
+
+# What the characters are part of.
+enum Place {
+  ## Up to a `}`, which gets the class `end`.
+  Code(end: String)
+  ## Up to `quote`.
+  Quoted(quote: String)
+  ## From the `<` of a tag up to its `>`.
+  Tag(closing: Bool)
+  ## Between two tags.
+  Children
+}
+
+# `places` has the innermost one first, and `done` the last token first.
+fn read(chars: List[String], places: List[Place], done: List[Token]) -> List[Token] {
+  outer = places.drop(1)
+  (places, chars) match {
+    (_, [])                              -> done.reverse()
+    ([Quoted(_), ..], ["\\", c, ..rest]) -> read(rest, places, add(done, "string", "\\#{c}"))
+    ([Quoted(_), ..], ["#", "{", ..rest]) -> {
+      read(rest, [Code("keyword"), ..places], add(done, "keyword", "\#{"))
+    }
+    ([Quoted(quote), ..], [c, ..rest]) -> {
+      if chars.take(quote.length()).join("") == quote {
+        read(chars.drop(quote.length()), outer, add(done, "string", quote))
+      } else {
+        read(rest, places, add(done, "string", c))
+      }
+    }
+    ([Children, ..], ["#", "{", ..rest]) -> {
+      read(rest, [Code("keyword"), ..places], add(done, "keyword", "\#{"))
+    }
+    (_, ["\"", "\"", "\"", ..rest]) where !in_children(places) -> {
+      read(rest, [Quoted("\"\"\""), ..places], add(done, "string", "\"\"\""))
+    }
+    (_, ["\"", ..rest]) where !in_children(places) -> {
+      read(rest, [Quoted("\""), ..places], add(done, "string", "\""))
+    }
+    ([Tag(_), ..], ["/", ">", ..rest])   -> read(rest, outer, add(done, "", "/>"))
+    # The `>` of a closing tag also ends the children.
+    ([Tag(closing), ..], [">", ..rest]) -> {
+      after = if closing { outer.drop(1) } else { [Children, ..outer] }
+      read(rest, after, add(done, "", ">"))
+    }
+    ([Tag(_), ..], ["{", ..rest])        -> read(rest, [Code(""), ..places], add(done, "", "{"))
+    ([Children, ..], ["<", "/", ..rest]) -> tag(rest, "</", True, places, done)
+    (_, ["<", c, ..]) where c == ">" || is_lower(c) -> tag(chars.drop(1), "<", False, places, done)
+    ([Children, ..], ["{", ..rest])      -> read(rest, [Code(""), ..places], add(done, "", "{"))
+    ([Children, ..], [c, ..rest])        -> read(rest, places, add(done, "", c))
+    ([Code(_), ..], ["#", ..]) -> {
+      size = leading(chars, |c| c != "\n")
+      read(chars.drop(size), places, add(done, "comment", chars.take(size).join("")))
+    }
+    ([Code(_), ..], ["{", ..rest])       -> read(rest, [Code(""), ..places], add(done, "", "{"))
+    # One that has no `{` in the block changes nothing.
+    ([Code(end), ..], ["}", ..rest]) -> {
+      read(rest, if outer.is_empty() { places } else { outer }, add(done, end, "}"))
+    }
+    (_, [c, ..]) where is_word(c) -> {
+      size = if is_digit(c) { number(chars) } else { leading(chars, is_word) }
+      word = chars.take(size).join("")
+      after = chars.drop(size)
+      read(after, places, add(done, class_of(word, after), word))
+    }
+    (_, [c, ..rest])                     -> read(rest, places, add(done, "", c))
+  }
+}
+
+# A tag from after its `open`, `<` or `</`, up to the end of its name.
+fn tag(
+  chars: List[String],
+  open: String,
+  closing: Bool,
+  places: List[Place],
+  done: List[Token],
+) -> List[Token] {
+  size = leading(chars, |c| is_word(c) || c == ".")
+  name = chars.take(size).join("")
+  read(chars.drop(size), [Tag(closing), ..places], add(add(done, "", open), "keyword", name))
+}
+
+fn in_children(places: List[Place]) -> Bool {
+  places match {
+    [Children, ..] -> True
+    _              -> False
+  }
+}
+
+fn class_of(word: String, after: List[String]) -> String {
+  first = word.chars().head().or("")
+  if KEYWORDS.any(|keyword| keyword == word) {
+    "keyword"
+  } else if word == "fail" || word == "escape" {
+    "failure"
+  } else if word == "True" || word == "False" || is_digit(first) {
+    "constant"
+  } else if is_lower(first) || first == "_" {
+    if after.head() == Some("(") { "function" } else { "" }
+  } else if after.head() == Some(".") {
+    # The name of a module.
+    ""
+  } else if word.length() > 1 && word == word.to_ascii_uppercase() {
+    "constant"
+  } else {
+    "type"
+  }
+}
+
+# Puts `text` into the last token when that has the same class.
+fn add(done: List[Token], class: String, text: String) -> List[Token] {
+  done match {
+    _ where text == ""                       -> done
+    [last, ..rest] where last.class == class -> [Token(class:, text: "#{last.text}#{text}"), ..rest]
+    _                                        -> [Token(class:, text:), ..done]
+  }
+}
+
+fn leading(chars: List[String], is: fn(String) -> Bool fails {} uses {}) -> Int {
+  chars.find_index(|c| !is(c)).or(chars.length())
+}
+
+# The length of the number at the start of `chars`: `42`, `0xFF`, `1.5`, but only the `1` of `1..`.
+fn number(chars: List[String]) -> Int {
+  size = leading(chars, is_word)
+  chars.drop(size) match {
+    [".", c, ..rest] where is_digit(c) -> size + 2 + leading(rest, is_word)
+    _                                  -> size
+  }
+}
+
+fn is_digit(c: String) -> Bool {
+  c != "" && "0123456789".contains(c)
+}
+
+fn is_lower(c: String) -> Bool {
+  c != "" && "abcdefghijklmnopqrstuvwxyz".contains(c)
+}
+
+fn is_word(c: String) -> Bool {
+  is_lower(c.to_ascii_lowercase()) || is_digit(c) || c == "_"
+}

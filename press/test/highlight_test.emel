@@ -1,0 +1,79 @@
+import Highlight.{highlight}
+import Html
+import Markdown
+import Plugin.{Plugin}
+import Render
+
+fn html(source: String, plugins: List[Plugin]) -> String {
+  Html.to_string(Render.render(Markdown.parse(source), |url| url, plugins))
+}
+
+# The colored code, with `<class:text>` for a span.
+fn colored(code: String) -> String {
+  made = html("```emel\n#{code}\n```", [highlight()])
+  start = "<pre><code class=\"language-emel\">"
+  assert made.starts_with(start) && made.ends_with("</code></pre>")
+  inside = made.split(start).join("").split("</code></pre>").join("")
+  inside.split("<span class=\"hl-").join("<").split("\">").join(":").split("</span>").join(">")
+}
+
+@test
+fn code_of_emela() {
+  assert colored("pub fn f(x: Int) -> Bool")
+    == "<keyword:pub> <keyword:fn> <function:f>(x: <type:Int>) -&gt; <type:Bool>"
+  assert colored("fail NoUser # why \"x\"\n1")
+    == "<failure:fail> <type:NoUser> <comment:# why \"x\">\n<constant:1>"
+  assert colored("Page.show(MAX, True, 1.5, 0xFF)")
+    == "Page.<function:show>(<constant:MAX>, <constant:True>, <constant:1.5>, <constant:0xFF>)"
+  assert colored("format = type_of") == "format = type_of"
+  assert colored("a < b && c > d") == "a &lt; b &amp;&amp; c &gt; d"
+}
+
+@test
+fn strings() {
+  assert colored("\"a \\\" # b\" c") == "<string:\"a \\\" # b\"> c"
+  assert colored("\"\\\#{a}\" b") == "<string:\"\\\#{a}\"> b"
+  made_1 = colored("\"a \#{f(\"b\", { c })} d\"")
+  assert made_1
+    == "<string:\"a ><keyword:\#{><function:f>(<string:\"b\">, { c })<keyword:}><string: d\">"
+  assert colored("\"\"\"\n a \"b\" fn\n \"\"\"\nfn")
+    == "<string:\"\"\"\n a \"b\" fn\n \"\"\">\n<keyword:fn>"
+}
+
+@test
+fn markup() {
+  made_1 = colored("<p class=\"a\">if \#{x} it's</p>\nif")
+  assert made_1
+    == "&lt;<keyword:p> class=<string:\"a\">&gt;if <keyword:\#{>x<keyword:}> it's&lt;/<keyword:p>&gt;\n<keyword:if>"
+  assert colored("<ul>{f(<br />)}</ul>")
+    == "&lt;<keyword:ul>&gt;{<function:f>(&lt;<keyword:br> /&gt;)}&lt;/<keyword:ul>&gt;"
+  assert colored("<>if</> if") == "&lt;&gt;if&lt;/&gt; <keyword:if>"
+}
+
+@test
+fn unfinished_code() {
+  assert colored("} \"a") == "} <string:\"a>"
+  assert colored("<p>a") == "&lt;<keyword:p>&gt;a"
+  assert colored("") == ""
+}
+
+@test
+fn only_code_of_emela() {
+  others = "```toml\nfn = 1\n```\n\n```\nfn\n```\n\nfn"
+  assert html(others, [highlight()]) == html(others, [])
+}
+
+@test
+fn in_lists() {
+  assert html("- a\n\n  ```emel\n  fn\n  ```", [highlight()]).contains(
+    "<span class=\"hl-keyword\">fn</span>",
+  )
+}
+
+@test
+fn the_first_plugin_wins() {
+  own = |name: String| Plugin(style: "", block: |_| Some(Html.text(name)))
+  none = Plugin(style: "", block: |_| None)
+  assert html("a", [none, own("1"), own("2")]) == "1"
+  assert html("a", [none]) == "<p>a</p>"
+}
