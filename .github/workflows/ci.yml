@@ -24,7 +24,7 @@ jobs:
           version: ${{ env.EMELA_VERSION }}
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - name: Install the Pomes
         run: for pome in press site build; do (cd "$pome" && emela pome install); done
       - run: npm ci --ignore-scripts
@@ -50,7 +50,7 @@ jobs:
           version: ${{ env.EMELA_VERSION }}
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - name: Install the Pomes
         run: for pome in press site build; do (cd "$pome" && emela pome install); done
       - run: npm ci --ignore-scripts
@@ -78,7 +78,7 @@ jobs:
           version: ${{ env.EMELA_VERSION }}
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - name: Install the Pomes
         run: for pome in press site build; do (cd "$pome" && emela pome install); done
       - run: npm ci --ignore-scripts
