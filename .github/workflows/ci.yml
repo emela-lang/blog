@@ -16,7 +16,7 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: emela-lang/setup-emela@v1
@@ -39,7 +39,7 @@ jobs:
       url: https://blog.emela.dev
     concurrency: production
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: emela-lang/setup-emela@v1
@@ -66,7 +66,7 @@ jobs:
       url: ${{ steps.deploy.outputs.url }}
     concurrency: preview-${{ github.event.number }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: emela-lang/setup-emela@v1
