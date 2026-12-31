@@ -1,0 +1,67 @@
+import Time.Date
+
+import Markdown.{Paragraph, Text}
+import Post
+import Post.{InvalidPost}
+
+const GOOD: String = """
+  ---
+  title: "A: b"
+  author: alice
+  date: 2027-01-05
+  summary: c
+  ---
+  body
+  """
+
+fn problem(file: String, source: String) -> String {
+  {
+    _ = Post.parse(file, source)
+    ""
+  } escape {
+    InvalidPost(message:, ..) -> message
+  }
+}
+
+@test
+fn reads_a_post() {
+  post = Post.parse("a-post.md", GOOD)
+  assert post.slug == "a-post"
+  assert post.title == "A: b"
+  assert post.author == "alice"
+  assert Date.to_string(post.date) == "2027-01-05"
+  assert post.summary == "c"
+  assert post.body == [Paragraph([Text("body")])]
+}
+
+@test
+fn a_line_in_the_body_does_not_end_it() {
+  post = Post.parse("a.md", "#{GOOD}\n\n---\nend")
+  assert post.body.length() == 2
+}
+
+@test
+fn tells_what_is_wrong() {
+  assert problem("a.md", "body").contains("must begin with")
+  assert problem("a.md", GOOD.split("author: alice\n").join("")).contains("author")
+  assert problem("a.md", GOOD.split("alice").join("\" \"")) == "`author` is empty"
+  assert problem("a.md", GOOD.split("01-05").join("02-30")).contains("2027-02-30")
+  assert problem("a.md", GOOD.split("alice").join("[")).starts_with("line ")
+}
+
+@test
+fn the_name_of_the_file_is_part_of_the_url() {
+  assert problem("A.md", GOOD).contains("the name")
+  assert problem("a b.md", GOOD).contains("the name")
+  assert problem("a.md.md", GOOD).contains("the name")
+  assert problem(".md", GOOD).contains("the name")
+}
+
+@test
+fn the_author_is_a_user_of_github() {
+  by = |name: String| problem("a.md", GOOD.split("alice").join(name))
+  assert by("Alice-2") == ""
+  assert by("Alice B").contains("`author`")
+  assert by("a/b").contains("`author`")
+  assert by("alice-").contains("`author`")
+}

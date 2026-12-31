@@ -1,0 +1,108 @@
+import Html
+import Markdown
+import Render
+
+fn html(source: String) -> String {
+  Html.to_string(Render.render(Markdown.parse(source)))
+}
+
+@test
+fn headings() {
+  assert html("# a\n### b ##\n") == "<h1>a</h1><h3>b</h3>"
+  assert html("## C#") == "<h2>C#</h2>"
+  assert html("#a") == "<p>#a</p>"
+  assert html("####### a") == "<p>####### a</p>"
+}
+
+@test
+fn paragraphs() {
+  assert html("a\nb\n\n\nc\r\n") == "<p>a\nb</p><p>c</p>"
+  assert html("a\n# b") == "<p>a</p><h1>b</h1>"
+  assert html("") == ""
+}
+
+@test
+fn html_is_only_text() {
+  made_1 = html("<script>x</script> & \"")
+  assert made_1 == "<p>&lt;script&gt;x&lt;/script&gt; &amp; \"</p>"
+  assert html("```\n</code><b>\n```") == "<pre><code>&lt;/code&gt;&lt;b&gt;</code></pre>"
+  assert html("[a](\"onclick=\"x)") == "<p><a href=\"&quot;onclick=&quot;x\">a</a></p>"
+}
+
+@test
+fn code_blocks() {
+  made_1 = html("```emela\nfn main() {\n\n  *a*\n}\n```\nb")
+  assert made_1
+    == "<pre><code class=\"language-emela\">fn main() {\n\n  *a*\n}</code></pre><p>b</p>"
+  assert html("````\n```\n````") == "<pre><code>```</code></pre>"
+  assert html("~~~\n```\n~~~") == "<pre><code>```</code></pre>"
+  assert html("```\n\ta") == "<pre><code>\ta</code></pre>"
+}
+
+@test
+fn lists() {
+  assert html("- a\n- b\n  c\n") == "<ul><li>a</li><li>b\nc</li></ul>"
+  assert html("- a\nb") == "<ul><li>a\nb</li></ul>"
+  assert html("- a\n\n- b") == "<ul><li><p>a</p></li><li><p>b</p></li></ul>"
+  assert html("3. a\n4. b") == "<ol start=\"3\"><li>a</li><li>b</li></ol>"
+  assert html("- a\n\nb") == "<ul><li>a</li></ul><p>b</p>"
+  assert html("- a\n-\n- b") == "<ul><li>a</li><li></li><li>b</li></ul>"
+  assert html("- a\n1. b") == "<ul><li>a</li></ul><ol><li>b</li></ol>"
+}
+
+@test
+fn blocks_in_lists() {
+  assert html("- a\n  - b\n- c") == "<ul><li>a<ul><li>b</li></ul></li><li>c</li></ul>"
+  made_1 = html("1. a\n   ```\n   b\n     c\n   ```\n2. d")
+  assert made_1 == "<ol><li>a<pre><code>b\n  c</code></pre></li><li>d</li></ol>"
+  assert html("- a\n\n  b") == "<ul><li><p>a</p><p>b</p></li></ul>"
+}
+
+@test
+fn a_number_in_a_paragraph_begins_no_list() {
+  assert html("since\n2027. b") == "<p>since\n2027. b</p>"
+  assert html("since\n1. b") == "<p>since</p><ol><li>b</li></ol>"
+  assert html("12345678901234567890. a") == "<p>12345678901234567890. a</p>"
+}
+
+@test
+fn emphasis() {
+  made_1 = html("*a* **b** _c_ __d__")
+  assert made_1 == "<p><em>a</em> <strong>b</strong> <em>c</em> <strong>d</strong></p>"
+  assert html("***a***") == "<p><strong><em>a</em></strong></p>"
+  assert html("*a **b***") == "<p><em>a <strong>b</strong></em></p>"
+  assert html("**a *b***") == "<p><strong>a <em>b</em></strong></p>"
+  assert html("これは**「重要」**なこと") == "<p>これは<strong>「重要」</strong>なこと</p>"
+}
+
+@test
+fn marks_that_are_no_emphasis() {
+  assert html("read_text_file 2 * 3 * 4 **a") == "<p>read_text_file 2 * 3 * 4 **a</p>"
+  assert html("\\*a\\* ****") == "<p>*a* ****</p>"
+  assert html("*a `*` b*") == "<p><em>a <code>*</code> b</em></p>"
+}
+
+@test
+fn code_spans() {
+  assert html("`a*b*` `` `c` ``") == "<p><code>a*b*</code> <code>`c`</code></p>"
+  assert html("`a") == "<p>`a</p>"
+  assert html("``a`") == "<p>``a`</p>"
+}
+
+@test
+fn links() {
+  made_1 = html("[a *b*](https://x.dev/a_(b)_c) d")
+  assert made_1 == "<p><a href=\"https://x.dev/a_(b)_c\">a <em>b</em></a> d</p>"
+  assert html("[a](../b/#c)") == "<p><a href=\"../b/#c\">a</a></p>"
+  assert html("<https://x.dev>") == "<p><a href=\"https://x.dev\">https://x.dev</a></p>"
+  assert html("[a] (b) [c") == "<p>[a] (b) [c</p>"
+}
+
+@test
+fn a_link_runs_no_program() {
+  assert !html("[a](javascript:x)").contains("<a")
+  assert !html("[a](JavaScript:x)").contains("<a")
+  assert !html("[a](\u{1}javascript:x)").contains("<a")
+  assert !html("[a](data:text/html,x)").contains("<a")
+  assert !html("<javascript:x>").contains("<a")
+}

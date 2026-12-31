@@ -1,0 +1,91 @@
+# A post: a Markdown file that begins with what is known about it, in YAML between two lines `---`.
+
+import Std.Dynamic.{Decode, DecodeError}
+import Time.Date
+import Time.Date.{Date}
+import Yaml
+import Yaml.{SyntaxError}
+
+import Markdown
+import Markdown.{Block}
+
+## `slug` is the name of the file without `.md`, and the page is at `/<slug>/`. `author` is a user name
+## of GitHub.
+pub type Post(
+  slug: String,
+  title: String,
+  author: String,
+  date: Date,
+  summary: String,
+  body: List[Block],
+)
+
+## `message` is for the author of the post.
+pub error InvalidPost(file: String, message: String)
+
+impl InvalidPost: Show {
+  fn show(invalid) {
+    InvalidPost(file:, message:) = invalid
+    "#{file}: #{message}"
+  }
+}
+
+type Matter(title: String, author: String, date: String, summary: String)
+  derive Decode
+
+## Reads the post in `source`, the text of the file with the name `file`.
+pub fn parse(file: String, source: String) -> Post fails InvalidPost {
+  slug = file.split(".md").head().or("")
+  if "#{slug}.md" != file || slug == "" || !slug.chars().all(is_slug) {
+    fail InvalidPost(file:, message: "the name must be of a-z, 0-9 and `-`, and end with `.md`")
+  }
+  (yaml, body) = split(source).or_fail(
+    InvalidPost(
+      file:,
+      message: "must begin with a line `---`, and have another one after the title and the rest",
+    ),
+  )
+  matter: Matter = Yaml.decode(yaml) escape {
+    SyntaxError(message:, offset:) -> {
+      # The first line is the `---`.
+      line = yaml.code_points().take(offset).filter(|c| c == 10).length() + 2
+      fail InvalidPost(file:, message: "line #{line}: #{message}")
+    }
+    DecodeError(expected:, actual:, path:) -> {
+      fail InvalidPost(file:, message: "#{DecodeError(expected:, actual:, path:)}")
+    }
+  }
+  Matter(title:, author:, date:, summary:) = matter
+  [("title", title), ("author", author), ("summary", summary)].each(|(name, value)| {
+    if value.trim() == "" { fail InvalidPost(file:, message: "`#{name}` is empty") }
+  })
+  if !is_user(author) {
+    fail InvalidPost(file:, message: "`author` must be a user name of GitHub, and is `#{author}`")
+  }
+  day = Date.parse(date) escape {
+    ParseError(_) -> {
+      fail InvalidPost(file:, message: "`date` must be a day such as 2027-01-05, and is `#{date}`")
+    }
+  }
+  Post(slug:, title:, author:, date: day, summary:, body: Markdown.parse(body))
+}
+
+# Whether GitHub allows the user name `name`: up to 39 letters, digits and `-`, which is not at an end.
+fn is_user(name: String) -> Bool {
+  allowed = name.chars().all(|c| is_slug(c.to_ascii_lowercase()))
+  allowed && name.length() <= 39 && !name.starts_with("-") && !name.ends_with("-")
+}
+
+fn is_slug(c: String) -> Bool {
+  "abcdefghijklmnopqrstuvwxyz0123456789-".contains(c)
+}
+
+# What is between the two lines `---`, and what comes after them.
+fn split(source: String) -> Option[(String, String)] {
+  source.split("\r\n").join("\n").split("\n") match {
+    ["---", ..lines] -> lines.find_index(|line| line == "---").map(|end| {
+      (lines.take(end).join("\n"), lines.drop(end + 1).join("\n"))
+    })
+    _ -> None
+  }
+}

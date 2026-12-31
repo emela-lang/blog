@@ -1,0 +1,71 @@
+# Markdown as HTML.
+
+import Html
+import Html.{Html, a, code, em, h1, h2, h3, h4, h5, h6, li, ol, p, pre, strong, text, ul}
+import Markdown.{
+  Block,
+  Bullets,
+  CodeBlock,
+  CodeSpan,
+  Emphasis,
+  Heading,
+  Inline,
+  Link,
+  Numbered,
+  Paragraph,
+  Strong,
+  Text,
+}
+
+pub fn render(blocks: List[Block]) -> Html {
+  Html.concat(blocks.map(render_block))
+}
+
+fn render_block(block: Block) -> Html {
+  block match {
+    Heading(level:, content:) -> level match {
+      1 -> <h1>{inlines(content)}</h1>
+      2 -> <h2>{inlines(content)}</h2>
+      3 -> <h3>{inlines(content)}</h3>
+      4 -> <h4>{inlines(content)}</h4>
+      5 -> <h5>{inlines(content)}</h5>
+      _ -> <h6>{inlines(content)}</h6>
+    }
+    Paragraph(content)               -> <p>{inlines(content)}</p>
+    Bullets(tight:, items:)          -> <ul>{render_items(tight, items)}</ul>
+    Numbered(start:, tight:, items:) -> <ol start={start}>{render_items(tight, items)}</ol>
+    CodeBlock(language:, code: source) -> {
+      class = language.map(|name| "language-#{name}").or("")
+      <pre><code class>#{source}</code></pre>
+    }
+  }
+}
+
+# In a tight list, the text of an item is not in a paragraph.
+fn render_items(tight: Bool, items: List[List[Block]]) -> Html {
+  Html.concat(
+    items.map(|blocks| {
+      pieces = blocks.map(
+        |block| block match {
+          Paragraph(content) where tight -> inlines(content)
+          _                              -> render_block(block)
+        },
+      )
+      <li>{Html.concat(pieces)}</li>
+    }),
+  )
+}
+
+fn inlines(content: List[Inline]) -> Html {
+  Html.concat(content.map(render_inline))
+}
+
+fn render_inline(inline: Inline) -> Html {
+  inline match {
+    Text(value)          -> text(value)
+    CodeSpan(source)     -> <code>#{source}</code>
+    Emphasis(content)    -> <em>{inlines(content)}</em>
+    Strong(content)      -> <strong>{inlines(content)}</strong>
+    Link(url:, content:) -> <a href={url}>{inlines(content)}</a>
+  }
+}

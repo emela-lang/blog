@@ -1,0 +1,223 @@
+# The elements of HTML, for markup. An element is a value, and `to_document` writes it.
+
+## HTML in which every text is escaped. Only the functions of this module make one.
+pub opaque type Html(code: String)
+
+## The whole file of a page, of which `html` is the root.
+pub fn to_document(html: Html) -> String {
+  "<!DOCTYPE html>\n#{html.code}\n"
+}
+
+pub fn to_string(html: Html) -> String {
+  html.code
+}
+
+## Several pieces in a row, for a hole with a list.
+pub fn concat(pieces: List[Html]) -> Html {
+  Html(pieces.map(|piece| piece.code).join(""))
+}
+
+pub fn text(value: String) -> Html {
+  Html(escape_text(value))
+}
+
+pub fn fragment(children: List[fn() -> Html fails {} uses {}]) -> Html {
+  concat(children.map(|child| child()))
+}
+
+fn escape_text(value: String) -> String {
+  value.split("&").join("&amp;").split("<").join("&lt;").split(">").join("&gt;")
+}
+
+fn attribute(name: String, value: String) -> String {
+  " #{name}=\"#{escape_text(value).split("\"").join("&quot;")}\""
+}
+
+# An attribute that is left out when it is empty.
+fn optional(name: String, value: String) -> String {
+  if value == "" { "" } else { attribute(name, value) }
+}
+
+# An element that has no children and no closing tag.
+fn void(tag: String, attributes: List[String]) -> Html {
+  Html("<#{tag}#{attributes.join("")}>")
+}
+
+fn element(
+  tag: String,
+  attributes: List[String],
+  children: List[fn() -> Html fails {} uses {}],
+) -> Html {
+  Html("<#{tag}#{attributes.join("")}>#{fragment(children).code}</#{tag}>")
+}
+
+pub fn html(
+  lang: fn() -> String fails {} uses {},
+  children: List[fn() -> Html fails {} uses {}],
+) -> Html {
+  element("html", [attribute("lang", lang())], children)
+}
+
+pub fn meta(
+  charset: fn() -> String fails {} uses {} = || "",
+  name: fn() -> String fails {} uses {} = || "",
+  content: fn() -> String fails {} uses {} = || "",
+) -> Html {
+  void(
+    "meta",
+    [optional("charset", charset()), optional("name", name()), optional("content", content())],
+  )
+}
+
+pub fn link(rel: fn() -> String fails {} uses {}, href: fn() -> String fails {} uses {}) -> Html {
+  void("link", [attribute("rel", rel()), attribute("href", href())])
+}
+
+pub fn a(
+  href: fn() -> String fails {} uses {},
+  children: List[fn() -> Html fails {} uses {}],
+) -> Html {
+  element("a", [attribute("href", href())], children)
+}
+
+pub fn ol(
+  start: fn() -> Int fails {} uses {} = || 1,
+  children: List[fn() -> Html fails {} uses {}],
+) -> Html {
+  from = start()
+  element("ol", [if from == 1 { "" } else { attribute("start", "#{from}") }], children)
+}
+
+pub fn time(
+  datetime: fn() -> String fails {} uses {},
+  children: List[fn() -> Html fails {} uses {}],
+) -> Html {
+  element("time", [attribute("datetime", datetime())], children)
+}
+
+pub fn head(children: List[fn() -> Html fails {} uses {}]) -> Html {
+  element("head", [], children)
+}
+
+pub fn title(children: List[fn() -> Html fails {} uses {}]) -> Html {
+  element("title", [], children)
+}
+
+pub fn body(
+  class: fn() -> String fails {} uses {} = || "",
+  children: List[fn() -> Html fails {} uses {}],
+) -> Html {
+  element("body", [optional("class", class())], children)
+}
+
+pub fn header(
+  class: fn() -> String fails {} uses {} = || "",
+  children: List[fn() -> Html fails {} uses {}],
+) -> Html {
+  element("header", [optional("class", class())], children)
+}
+
+pub fn main(
+  class: fn() -> String fails {} uses {} = || "",
+  children: List[fn() -> Html fails {} uses {}],
+) -> Html {
+  element("main", [optional("class", class())], children)
+}
+
+pub fn article(
+  class: fn() -> String fails {} uses {} = || "",
+  children: List[fn() -> Html fails {} uses {}],
+) -> Html {
+  element("article", [optional("class", class())], children)
+}
+
+pub fn h1(
+  class: fn() -> String fails {} uses {} = || "",
+  children: List[fn() -> Html fails {} uses {}],
+) -> Html {
+  element("h1", [optional("class", class())], children)
+}
+
+pub fn h2(
+  class: fn() -> String fails {} uses {} = || "",
+  children: List[fn() -> Html fails {} uses {}],
+) -> Html {
+  element("h2", [optional("class", class())], children)
+}
+
+pub fn h3(
+  class: fn() -> String fails {} uses {} = || "",
+  children: List[fn() -> Html fails {} uses {}],
+) -> Html {
+  element("h3", [optional("class", class())], children)
+}
+
+pub fn h4(
+  class: fn() -> String fails {} uses {} = || "",
+  children: List[fn() -> Html fails {} uses {}],
+) -> Html {
+  element("h4", [optional("class", class())], children)
+}
+
+pub fn h5(
+  class: fn() -> String fails {} uses {} = || "",
+  children: List[fn() -> Html fails {} uses {}],
+) -> Html {
+  element("h5", [optional("class", class())], children)
+}
+
+pub fn h6(
+  class: fn() -> String fails {} uses {} = || "",
+  children: List[fn() -> Html fails {} uses {}],
+) -> Html {
+  element("h6", [optional("class", class())], children)
+}
+
+pub fn p(
+  class: fn() -> String fails {} uses {} = || "",
+  children: List[fn() -> Html fails {} uses {}],
+) -> Html {
+  element("p", [optional("class", class())], children)
+}
+
+pub fn ul(
+  class: fn() -> String fails {} uses {} = || "",
+  children: List[fn() -> Html fails {} uses {}],
+) -> Html {
+  element("ul", [optional("class", class())], children)
+}
+
+pub fn li(
+  class: fn() -> String fails {} uses {} = || "",
+  children: List[fn() -> Html fails {} uses {}],
+) -> Html {
+  element("li", [optional("class", class())], children)
+}
+
+pub fn pre(
+  class: fn() -> String fails {} uses {} = || "",
+  children: List[fn() -> Html fails {} uses {}],
+) -> Html {
+  element("pre", [optional("class", class())], children)
+}
+
+pub fn code(
+  class: fn() -> String fails {} uses {} = || "",
+  children: List[fn() -> Html fails {} uses {}],
+) -> Html {
+  element("code", [optional("class", class())], children)
+}
+
+pub fn em(
+  class: fn() -> String fails {} uses {} = || "",
+  children: List[fn() -> Html fails {} uses {}],
+) -> Html {
+  element("em", [optional("class", class())], children)
+}
+
+pub fn strong(
+  class: fn() -> String fails {} uses {} = || "",
+  children: List[fn() -> Html fails {} uses {}],
+) -> Html {
+  element("strong", [optional("class", class())], children)
+}

@@ -1,0 +1,66 @@
+# Makes the site: reads the posts in one directory and writes the pages to another.
+
+import Std.FileSystem.{
+  FileAccessDenied,
+  FileNotFound,
+  FileSystem,
+  FileSystemFailure,
+  InvalidText,
+  IsADirectory,
+  NotADirectory,
+}
+import Std.Path
+import Std.Process.{Args, EXIT_FAILURE, EXIT_SUCCESS, ExitCode, Process, Stderr, Stdout}
+
+import Page
+import Press.Post
+import Press.Post.{InvalidPost}
+import Style.{STYLE}
+
+fn main() -> ExitCode
+  fails FileNotFound | FileAccessDenied | NotADirectory | IsADirectory | InvalidText | FileSystemFailure {
+  with Process() {
+    args <- Args
+    err <- Stderr
+    args.list() match {
+      [posts, out] -> build(posts, out)
+      _ -> {
+        err.print_line("usage: site <directory of the posts> <directory for the pages>")
+        EXIT_FAILURE
+      }
+    }
+  }
+}
+
+# Writes nothing when a post is not valid, and tells about all of those.
+fn build(from: String, to: String) -> ExitCode
+  fails FileNotFound | FileAccessDenied | NotADirectory | IsADirectory | InvalidText | FileSystemFailure
+  uses { FileSystem, Stdout, Stderr } {
+  fs <- FileSystem
+  out <- Stdout
+  err <- Stderr
+  names = fs.list_directory(from).filter(|name| name.ends_with(".md"))
+  read = names.map(|name| {
+    Ok(Post.parse(name, fs.read_text(Path.join(from, name)))) escape {
+      InvalidPost(file:, message:) -> Err(InvalidPost(file:, message:))
+    }
+  })
+  problems = read.filter_map(|post| post.err())
+  if !problems.is_empty() {
+    problems.each(|problem| err.print_line("#{Path.join(from, problem.file)}: #{problem.message}"))
+    EXIT_FAILURE
+  } else {
+    fs.create_directory(to)
+    fs.write_text(Path.join(to, "style.css"), "#{STYLE}\n")
+    # The newest first, and those of one day by name.
+    posts = read.filter_map(|post| post.ok()).sort_by(|a, b| Ord.compare(b.date, a.date))
+    fs.write_text(Path.join(to, "index.html"), Page.index_page(posts))
+    posts.each(|post| {
+      dir = Path.join(to, post.slug)
+      fs.create_directory(dir)
+      fs.write_text(Path.join(dir, "index.html"), Page.post_page(post))
+      out.print_line(Path.join(dir, "index.html"))
+    })
+    EXIT_SUCCESS
+  }
+}

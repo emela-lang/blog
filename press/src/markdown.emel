@@ -1,0 +1,521 @@
+# Markdown, as far as the blog needs it: headings, paragraphs, lists, fenced code, links and emphasis.
+# What it does not know, HTML as well, stays in the text as it was written.
+#
+# It follows CommonMark, except that emphasis may begin and end next to any character that is not
+# white space. In CommonMark `**「重要」**な` is not strong, because of the bracket before the `**`.
+
+pub enum Block {
+  ## `level` is from 1 to 6.
+  Heading(level: Int, content: List[Inline])
+  Paragraph(content: List[Inline])
+  ## In a `tight` list, no blank line is between the items.
+  Bullets(tight: Bool, items: List[List[Block]])
+  Numbered(start: Int, tight: Bool, items: List[List[Block]])
+  CodeBlock(language: Option[String], code: String)
+}
+  derive Eq, Show
+
+pub enum Inline {
+  Text(text: String)
+  CodeSpan(code: String)
+  Emphasis(content: List[Inline])
+  Strong(content: List[Inline])
+  ## `url` is relative, or begins with `http:`, `https:` or `mailto:`.
+  Link(url: String, content: List[Inline])
+}
+  derive Eq, Show
+
+pub fn parse(source: String) -> List[Block] {
+  blocks(source.split("\r\n").join("\n").split("\n"), [])
+}
+
+# Blocks. They are read line by line.
+
+enum Kind {
+  Bullet(mark: String)
+  Number(mark: String)
+}
+  derive Eq
+
+# What a line begins, when it is not inside of another block.
+enum Line {
+  Blank
+  Fence(mark: String, size: Int, indent: Int, info: String)
+  Title(level: Int, text: String)
+  ## The content of the item is `width` columns from the start of the line.
+  Item(kind: Kind, number: Int, width: Int, text: String)
+  Words
+}
+
+fn blocks(lines: List[String], done: List[Block]) -> List[Block] {
+  lines match {
+    [] -> done.reverse()
+    [line, ..rest] -> read_line(line) match {
+      Blank                -> blocks(rest, done)
+      Fence(mark:, size:, indent:, info:) -> {
+        (code, after) = fenced(rest, mark, size, indent, [])
+        language = info.split(" ").head().and_then(
+          |word| if word == "" { None } else { Some(word) },
+        )
+        blocks(after, [CodeBlock(language:, code:), ..done])
+      }
+      Title(level:, text:) -> blocks(rest, [Heading(level:, content: inlines(text)), ..done])
+      Item(kind:, number:, width:, text:) -> {
+        (first, after) = item(rest, width, [text])
+        (items, loose, after) = items(after, kind, [first], False)
+        parsed = items.map(|lines| blocks(lines, []))
+        tight = !loose && parsed.all(|blocks| blocks.filter(is_paragraph).length() < 2)
+        list = kind match {
+          Bullet(_) -> Bullets(tight:, items: parsed)
+          Number(_) -> Numbered(start: number, tight:, items: parsed)
+        }
+        blocks(after, [list, ..done])
+      }
+      Words -> {
+        (text, after) = paragraph(rest, [line.trim()])
+        blocks(after, [Paragraph(inlines(text)), ..done])
+      }
+    }
+  }
+}
+
+fn is_paragraph(block: Block) -> Bool {
+  block match {
+    Paragraph(_) -> True
+    _            -> False
+  }
+}
+
+fn read_line(line: String) -> Line {
+  indent = indent_of(line)
+  text = line.trim()
+  chars = text.chars()
+  chars match {
+    []                  -> Blank
+    _ where indent >= 4 -> Words
+    [c, ..] where c == "`" || c == "~" -> {
+      size = run_of(chars, c)
+      info = chars.drop(size).join("").trim()
+      if size < 3 || c == "`" && info.contains("`") {
+        Words
+      } else {
+        Fence(mark: c, size:, indent:, info:)
+      }
+    }
+    ["#", ..] -> {
+      level = run_of(chars, "#")
+      after = chars.drop(level)
+      if level > 6 || !starts_with_space(after) {
+        Words
+      } else {
+        Title(level:, text: without_closing(after.join("").trim()))
+      }
+    }
+    [c, ..after] where (c == "-" || c == "*" || c == "+") && starts_with_space(after) -> {
+      list_item(Bullet(c), 0, indent + 1, after)
+    }
+    _ -> {
+      digits = chars.take(leading(chars, is_digit)).join("")
+      number = Some(Int.parse(digits)) escape { ParseError(_) -> None }
+      (number, chars.drop(digits.length())) match {
+        (Some(number), [mark, ..after]) where is_number_mark(mark) && starts_with_space(after) -> {
+          list_item(Number(mark), number, indent + digits.length() + 1, after)
+        }
+        _ -> Words
+      }
+    }
+  }
+}
+
+# `after` is what comes after the mark, which ends at the column `column`.
+fn list_item(kind: Kind, number: Int, column: Int, after: List[String]) -> Line {
+  spaces = run_of(after, " ")
+  # More than four spaces do not move the content. The rest of them belongs to it.
+  gap = if spaces == 0 || spaces > 4 { 1 } else { spaces }
+  Item(kind:, number:, width: column + gap, text: after.drop(gap).join(""))
+}
+
+fn is_number_mark(c: String) -> Bool {
+  c == "." || c == ")"
+}
+
+fn starts_with_space(chars: List[String]) -> Bool {
+  chars match {
+    []      -> True
+    [c, ..] -> c == " " || c == "\t"
+  }
+}
+
+# The number of the `#` at the end is up to the author, and none of them is part of the heading.
+fn without_closing(text: String) -> String {
+  back = text.chars().reverse()
+  rest = back.drop(run_of(back, "#"))
+  if rest.length() == back.length() || !starts_with_space(rest) {
+    text
+  } else {
+    rest.reverse().join("").trim()
+  }
+}
+
+# The code up to the fence that ends it, or to the end. `indent` is that of the fence that began it.
+fn fenced(
+  lines: List[String],
+  mark: String,
+  size: Int,
+  indent: Int,
+  done: List[String],
+) -> (String, List[String]) {
+  lines match {
+    []             -> (done.reverse().join("\n"), [])
+    [line, ..rest] where is_closing_fence(line, mark, size) -> (done.reverse().join("\n"), rest)
+    [line, ..rest] -> fenced(rest, mark, size, indent, [dedent(line, indent), ..done])
+  }
+}
+
+fn is_closing_fence(line: String, mark: String, size: Int) -> Bool {
+  chars = line.trim().chars()
+  indent_of(line) < 4 && chars.length() >= size && chars.all(|c| c == mark)
+}
+
+# The lines of a paragraph after the first one, which is in `done`.
+fn paragraph(lines: List[String], done: List[String]) -> (String, List[String]) {
+  lines match {
+    [line, ..rest] where goes_on(line) -> paragraph(rest, [line.trim(), ..done])
+    _                                  -> (done.reverse().join("\n"), lines)
+  }
+}
+
+# Whether `line` belongs to the paragraph before it. A line that begins with a year and a `.` does.
+fn goes_on(line: String) -> Bool {
+  read_line(line) match {
+    Words                              -> True
+    Item(text:, ..) where text == ""   -> True
+    Item(kind: Number(_), number:, ..) -> number != 1
+    _                                  -> False
+  }
+}
+
+# The items of a list after the first one, which is in `done`. The Bool tells whether a blank line is
+# between two of them.
+fn items(
+  lines: List[String],
+  kind: Kind,
+  done: List[List[String]],
+  loose: Bool,
+) -> (List[List[String]], Bool, List[String]) {
+  next = skip_blank(lines)
+  next match {
+    [line, ..rest] -> read_line(line) match {
+      Item(kind: other, width:, text:, ..) where other == kind -> {
+        (item, after) = item(rest, width, [text])
+        items(after, kind, [item, ..done], loose || next.length() < lines.length())
+      }
+      _ -> (done.reverse(), loose, lines)
+    }
+    [] -> (done.reverse(), loose, lines)
+  }
+}
+
+# The lines of an item after the first one, which is in `done`, without their indentation.
+fn item(lines: List[String], width: Int, done: List[String]) -> (List[String], List[String]) {
+  lines match {
+    [line, ..rest] where line.trim() == "" -> {
+      if skip_blank(rest).head().map(|next| indent_of(next) >= width).or(False) {
+        item(rest, width, ["", ..done])
+      } else {
+        (done.reverse(), lines)
+      }
+    }
+    [line, ..rest] where indent_of(line) >= width || continues(line, done) -> {
+      item(rest, width, [dedent(line, width), ..done])
+    }
+    _ -> (done.reverse(), lines)
+  }
+}
+
+# Whether `line`, which is not indented, still belongs to the paragraph that ends the item so far.
+fn continues(line: String, done: List[String]) -> Bool {
+  in_paragraph = done.head().map(
+    |last| read_line(last) match {
+      Words           -> True
+      Item(text:, ..) -> text != ""
+      _               -> False
+    },
+  ).or(False)
+  has_code = done.any(
+    |line| read_line(line) match {
+      Fence(..) -> True
+      _         -> False
+    },
+  )
+  next = read_line(line) match {
+    Words -> True
+    _     -> False
+  }
+  in_paragraph && !has_code && next
+}
+
+fn skip_blank(lines: List[String]) -> List[String] {
+  lines match {
+    [line, ..rest] where line.trim() == "" -> skip_blank(rest)
+    _                                      -> lines
+  }
+}
+
+# The columns of white space at the start of `line`. A tab counts as four.
+fn indent_of(line: String) -> Int {
+  count_indent(line.chars(), 0)
+}
+
+fn count_indent(chars: List[String], done: Int) -> Int {
+  chars match {
+    [" ", ..rest]  -> count_indent(rest, done + 1)
+    ["\t", ..rest] -> count_indent(rest, done + 4)
+    _              -> done
+  }
+}
+
+# `line` without up to `width` columns of white space at its start.
+fn dedent(line: String, width: Int) -> String {
+  drop_indent(line.chars(), width).join("")
+}
+
+fn drop_indent(chars: List[String], width: Int) -> List[String] {
+  chars match {
+    [" ", ..rest] where width > 0  -> drop_indent(rest, width - 1)
+    ["\t", ..rest] where width > 0 -> drop_indent(rest, width - 4)
+    _                              -> chars
+  }
+}
+
+# How many `mark` are at the start of `chars`.
+fn run_of(chars: List[String], mark: String) -> Int {
+  leading(chars, |c| c == mark)
+}
+
+fn leading(chars: List[String], is: fn(String) -> Bool fails {} uses {}) -> Int {
+  chars.find_index(|c| !is(c)).or(chars.length())
+}
+
+# Inlines. They are read character by character.
+
+fn inlines(text: String) -> List[Inline] {
+  read_inlines(text.chars(), "", [], [], True)
+}
+
+# `before` is the character before `chars`, and `words` is the text since the last inline, both read
+# already. A link has no other link in it, so `links` is False there.
+fn read_inlines(
+  chars: List[String],
+  before: String,
+  words: List[String],
+  done: List[Inline],
+  links: Bool,
+) -> List[Inline] {
+  chars match {
+    []                                        -> with_words(words, done).reverse()
+    ["\\", c, ..rest] where is_punctuation(c) -> read_inlines(rest, c, [c, ..words], done, links)
+    ["`", ..] -> {
+      size = run_of(chars, "`")
+      code_span(chars.drop(size), size, []) match {
+        Some((code, rest)) -> {
+          read_inlines(rest, "`", [], [CodeSpan(code), ..with_words(words, done)], links)
+        }
+        None -> as_words(chars, size, words, done, links)
+      }
+    }
+    [c, ..] where c == "*" || c == "_" -> {
+      size = run_of(chars, c)
+      width = if size == 1 { 1 } else { 2 }
+      found = if can_open(c, before, chars.drop(size)) {
+        closing(chars.drop(width), c, width, "", [])
+      } else {
+        None
+      }
+      found match {
+        Some((inside, rest)) -> {
+          content = read_inlines(inside, "", [], [], links)
+          inline = if width == 1 { Emphasis(content) } else { Strong(content) }
+          read_inlines(rest, c, [], [inline, ..with_words(words, done)], links)
+        }
+        None -> as_words(chars, size, words, done, links)
+      }
+    }
+    ["[", ..rest] where links -> {
+      link(rest) match {
+        Some((label, url, after)) -> {
+          content = read_inlines(label, "", [], [], False)
+          read_inlines(after, ")", [], [Link(url:, content:), ..with_words(words, done)], links)
+        }
+        None -> read_inlines(rest, "[", ["[", ..words], done, links)
+      }
+    }
+    ["<", ..rest] where links -> {
+      autolink(rest) match {
+        Some((url, after)) -> {
+          inline = Link(url:, content: [Text(url)])
+          read_inlines(after, ">", [], [inline, ..with_words(words, done)], links)
+        }
+        None -> read_inlines(rest, "<", ["<", ..words], done, links)
+      }
+    }
+    [c, ..rest]                               -> read_inlines(rest, c, [c, ..words], done, links)
+  }
+}
+
+# The first `size` characters mean only themselves.
+fn as_words(
+  chars: List[String],
+  size: Int,
+  words: List[String],
+  done: List[Inline],
+  links: Bool,
+) -> List[Inline] {
+  run = chars.take(size)
+  read_inlines(chars.drop(size), run.last().or(""), run.append(words), done, links)
+}
+
+fn with_words(words: List[String], done: List[Inline]) -> List[Inline] {
+  if words == [] { done } else { [Text(words.reverse().join("")), ..done] }
+}
+
+# The code up to `size` backticks, and what comes after them.
+fn code_span(chars: List[String], size: Int, done: List[String]) -> Option[(String, List[String])] {
+  chars match {
+    []             -> None
+    ["`", ..] -> {
+      run = run_of(chars, "`")
+      if run == size {
+        Some((trim_code(done.reverse().join("")), chars.drop(run)))
+      } else {
+        code_span(chars.drop(run), size, chars.take(run).append(done))
+      }
+    }
+    ["\n", ..rest] -> code_span(rest, size, [" ", ..done])
+    [c, ..rest]    -> code_span(rest, size, [c, ..done])
+  }
+}
+
+# One space on both sides is there so that the code can begin or end with a backtick.
+fn trim_code(code: String) -> String {
+  if code.starts_with(" ") && code.ends_with(" ") && code.trim() != "" {
+    chars = code.chars()
+    chars.drop(1).take(chars.length() - 2).join("")
+  } else {
+    code
+  }
+}
+
+fn can_open(mark: String, before: String, after: List[String]) -> Bool {
+  after.head().map(|c| !is_space(c)).or(False) && (mark == "*" || !is_word(before))
+}
+
+fn can_close(mark: String, before: String, after: List[String]) -> Bool {
+  before != "" && !is_space(before) && (mark == "*" || !after.head().map(is_word).or(False))
+}
+
+# The characters up to the `width` marks that end an emphasis, and what comes after them. Of a longer
+# run the last marks are taken, so that the others end the emphasis inside of it.
+fn closing(
+  chars: List[String],
+  mark: String,
+  width: Int,
+  before: String,
+  done: List[String],
+) -> Option[(List[String], List[String])] {
+  chars match {
+    []                          -> None
+    ["\\", c, ..rest]           -> closing(rest, mark, width, c, [c, "\\", ..done])
+    ["`", ..] -> {
+      size = run_of(chars, "`")
+      after = chars.drop(size)
+      # What is in a code span ends nothing.
+      length = code_span(after, size, []) match {
+        Some((_, rest)) -> chars.length() - rest.length()
+        None            -> size
+      }
+      closing(chars.drop(length), mark, width, "`", chars.take(length).reverse().append(done))
+    }
+    [c, ..rest] where c != mark -> closing(rest, mark, width, c, [c, ..done])
+    _ -> {
+      size = run_of(chars, mark)
+      after = chars.drop(size)
+      fits = if width == 1 { size != 2 } else { size >= 2 }
+      if fits && can_close(mark, before, after) {
+        Some((List.reverse(chars.take(size - width).append(done)), after))
+      } else {
+        closing(after, mark, width, mark, chars.take(size).append(done))
+      }
+    }
+  }
+}
+
+# The label, the URL and what comes after a link, from after its `[`.
+fn link(chars: List[String]) -> Option[(List[String], String, List[String])] {
+  up_to(chars, "[", "]", 0, []) match {
+    Some((label, ["(", ..rest])) -> up_to(rest, "(", ")", 0, []) match {
+      Some((url, after)) where is_url(url) -> Some((label, url.join(""), after))
+      _                                    -> None
+    }
+    _ -> None
+  }
+}
+
+# The characters up to the `close` that belongs to the `open` before them.
+fn up_to(
+  chars: List[String],
+  open: String,
+  close: String,
+  depth: Int,
+  done: List[String],
+) -> Option[(List[String], List[String])] {
+  chars match {
+    []                                         -> None
+    ["\\", c, ..rest]                          -> up_to(rest, open, close, depth, [c, "\\", ..done])
+    [c, ..rest] where c == close && depth == 0 -> Some((done.reverse(), rest))
+    [c, ..rest] -> {
+      deeper = if c == open { depth + 1 } else if c == close { depth - 1 } else { depth }
+      up_to(rest, open, close, deeper, [c, ..done])
+    }
+  }
+}
+
+# `<https://emela.dev>`, from after its `<`.
+fn autolink(chars: List[String]) -> Option[(String, List[String])] {
+  up_to(chars, "<", ">", 0, []) match {
+    Some((url, after)) where is_url(url) && has_scheme(url.join("")) -> Some((url.join(""), after))
+    _                                                                -> None
+  }
+}
+
+# Whether a link may go to `url`. `javascript:` and the like would run a program on the page.
+fn is_url(url: List[String]) -> Bool {
+  text = url.join("")
+  url != [] && !url.any(is_space) && (is_relative(text) || has_scheme(text))
+}
+
+fn is_relative(url: String) -> Bool {
+  first = url.split(":").head().or("")
+  first == url || ["/", "?", "#"].any(|c| first.contains(c))
+}
+
+fn has_scheme(url: String) -> Bool {
+  ["http:", "https:", "mailto:"].any(|scheme| url.to_ascii_lowercase().starts_with(scheme))
+}
+
+fn is_space(c: String) -> Bool {
+  c.trim() == ""
+}
+
+fn is_digit(c: String) -> Bool {
+  "0123456789".contains(c)
+}
+
+# A letter of a name such as `read_text`, in which `_` is no emphasis.
+fn is_word(c: String) -> Bool {
+  c != "" && "abcdefghijklmnopqrstuvwxyz0123456789_".contains(c.to_ascii_lowercase())
+}
+
+fn is_punctuation(c: String) -> Bool {
+  "!\"\#$%&'()*+,-./:;<=>?@[\\]^_`{|}~".contains(c)
+}

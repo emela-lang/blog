@@ -1,0 +1,33 @@
+pub const STYLE: String = """
+  :root {
+    color-scheme: light dark;
+    --muted: light-dark(#5c6470, #9aa3af);
+    --surface: light-dark(#f4f5f7, #1d2127);
+    --link: light-dark(#0b62c4, #7db4ff);
+  }
+  body {
+    max-width: 42rem;
+    margin: 0 auto;
+    padding: 1.5rem 1rem 4rem;
+    background: light-dark(#fff, #14171b);
+    color: light-dark(#1c2026, #e4e7eb);
+    font-family: system-ui, sans-serif;
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+  }
+  body > header { font-weight: 600; }
+  body > header a { color: inherit; text-decoration: none; }
+  .posts { margin: 2.5rem 0; padding: 0; list-style: none; }
+  .posts li { margin-bottom: 2.5rem; }
+  .posts h2 { margin: 0; }
+  .posts p { margin: 0; }
+  h1, h2, h3 { line-height: 1.4; margin: 2.5rem 0 1rem; }
+  h1 { font-size: 1.8rem; margin-bottom: 0.5rem; }
+  h2 { font-size: 1.35rem; }
+  h3 { font-size: 1.1rem; }
+  a { color: var(--link); }
+  .byline { margin: 0 0 2rem; color: var(--muted); font-size: 0.9rem; }
+  code { font-family: ui-monospace, monospace; font-size: 0.9em; }
+  :not(pre) > code { padding: 0.1em 0.3em; border-radius: 4px; background: var(--surface); }
+  pre { padding: 1rem; border-radius: 6px; background: var(--surface); overflow-x: auto; line-height: 1.6; }
+  """

@@ -1,0 +1,23 @@
+# Written by `emela pome`. Do not edit.
+version = 1
+
+[[pome]]
+path = "github.com/emela-lang/x/base64"
+version = "v0.1.4"
+commit = "96065740a7ca40a7fa7d0833a0d16364ddef6abe"
+hash = "h1:H+1+qGdgQ49309ARcGsYDchvFgfwk6+XbUyA/4Z5L/4="
+manifest = "h1:mukssn7VUlGnZXLtqPZrPpS9oXTYv2sIMSJU9EiUGhM="
+
+[[pome]]
+path = "github.com/emela-lang/x/time"
+version = "v0.1.5"
+commit = "3ffbdf7320bbbfe32f1e09a19f9bb642de35563c"
+hash = "h1:A170EsE2YJnzC3MsZhT1BMXLTNwffdVamjpm5T4nvDY="
+manifest = "h1:DPaDP1QeE7suqZQsPUbAsjzFtz38FgLdJGpN6XALnuM="
+
+[[pome]]
+path = "github.com/emela-lang/x/yaml"
+version = "v0.2.5"
+commit = "96065740a7ca40a7fa7d0833a0d16364ddef6abe"
+hash = "h1:DxYW3o+zar5EWet4HzKdLuZu9DOD139xjLXo7bObmRk="
+manifest = "h1:dLwO5qukvPO6hZhS1EY01s4Jhl2Mc1sCn+pd5b1ooE0="

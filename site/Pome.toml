@@ -1,0 +1,16 @@
+[pome]
+name = "github.com/emela-lang/blog/site"
+version = "0.1.0"
+emela = "0.30.0"
+targets = ["js", "native"]
+
+[dependencies]
+"github.com/emela-lang/blog/press" = "v0.1.0"
+"github.com/emela-lang/x/time" = "v0.1.5"
+
+[replace]
+"github.com/emela-lang/blog/press" = { path = "../press" }
+
+[experimental]
+markup = true
+default-arguments = true

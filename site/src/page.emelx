@@ -1,0 +1,90 @@
+# What the pages look like.
+
+import Press.Html
+import Press.Html.{
+  Html,
+  a,
+  article,
+  body,
+  h1,
+  h2,
+  head,
+  header,
+  html,
+  li,
+  link,
+  main,
+  meta,
+  p,
+  text,
+  time,
+  title,
+  ul,
+}
+import Press.Post.{Post}
+import Press.Render
+import Time.Date
+
+const SITE: String = "Emela Blog"
+
+const ABOUT: String = "Emela を作っている人たちのブログ"
+
+## The page of `post`, which is one directory below the root of the site.
+pub fn post_page(post: Post) -> String {
+  page(
+    name: "#{post.title} | #{SITE}",
+    description: post.summary,
+    root: "../",
+    content: <article>
+      <h1>#{post.title}</h1>
+      {byline(post)}
+      {Render.render(post.body)}
+    </article>,
+  )
+}
+
+## The first page, with a list of `posts` in the order that they have.
+pub fn index_page(posts: List[Post]) -> String {
+  page(
+    name: SITE,
+    description: ABOUT,
+    root: "./",
+    content: <ul class="posts">{Html.concat(posts.map(entry))}</ul>,
+  )
+}
+
+fn entry(post: Post) -> Html {
+  <li>
+    <h2><a href="./#{post.slug}/">#{post.title}</a></h2>
+    {byline(post)}
+    <p>#{post.summary}</p>
+  </li>
+}
+
+fn byline(post: Post) -> Html {
+  day = Date.to_string(post.date)
+  <p class="byline">
+    <time datetime={day}>#{day}</time> <a
+      href="https://github.com/#{post.author}"
+    >@#{post.author}</a>
+  </p>
+}
+
+# `root` is the way from the page to the first one.
+fn page(name: String, description: String, root: String, content: Html) -> String {
+  Html.to_document(
+    <html lang="ja">
+      <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="description" content={description} />
+        <title>#{name}</title>
+        <link rel="stylesheet" href="#{root}style.css" />
+      </head>
+      <body>
+        <header><a href={root}>#{SITE}</a></header>
+        <main>{content}</main>
+      </body>
+    </html>,
+  )
+}
