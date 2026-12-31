@@ -59,7 +59,7 @@ fn read_post(from: String, name: String) -> Post
 # Writes nothing when a post is not valid, and tells about all of those.
 fn build(from: String, to: String) -> ExitCode
   fails FileNotFound | FileAccessDenied | NotADirectory | IsADirectory | InvalidText | FileSystemFailure | CommandFailure | OutputTooLarge | ProgramNotFound | UnexpectedExit
-  uses { Clock, Command, Env, FileSystem, Http, Stdout, Stderr } {
+  uses { Async, Clock, Command, Env, FileSystem, Http, Io, Stdout, Stderr } {
   fs <- FileSystem
   out <- Stdout
   err <- Stderr
@@ -76,7 +76,11 @@ fn build(from: String, to: String) -> ExitCode
   } else {
     fs.create_directory(to)
     plugins = plugins()
-    styles = [STYLE, ..plugins.map(|plugin| plugin.style)]
+    # Two plugins may bring the same.
+    styles = [STYLE, ..plugins.map(|plugin| plugin.style)].fold(
+      from: [],
+      f: |done, style| if done.any(|other| other == style) { done } else { done.append([style]) },
+    )
     fs.write_text(Path.join(to, "style.css"), "#{styles.join("\n")}\n")
     fs.write_text(Path.join(to, "theme.js"), "#{THEME}\n")
     # The newest first, and those of one day by name.

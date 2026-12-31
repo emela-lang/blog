@@ -1,0 +1,43 @@
+# Colors for code in the languages that Shiki knows. Emela is not among them.
+
+import Press.Highlight.{STYLE, Token, colored}
+import Press.Markdown.{CodeBlock}
+import Press.Plugin.{Plugin}
+import Std.Array
+import Std.Array.{Array}
+
+effect Highlighter {
+  ## The parts of `code`, or nothing when `language` is not known.
+  suspend fn tokens(language: String, code: String) -> List[Token]
+}
+
+handler Shiki: Highlighter {
+  fn tokens(language, code) {
+    Array.to_list(host_tokens(language, code)).filter_map(|pair| {
+      Array.to_list(pair) match {
+        [class, text] -> Some(Token(class:, text:))
+        _             -> None
+      }
+    })
+  }
+}
+
+@external(js, "./shiki.mjs", "tokens")
+suspend fn host_tokens(language: String, code: String) -> Array[Array[String]]
+
+## Colors the code blocks in a language of Shiki. It has the classes of `highlight`.
+pub fn shiki() -> Plugin {
+  Plugin(
+    style: STYLE,
+    block: |block| block match {
+      CodeBlock(language: Some(language), code:) -> {
+        tokens = with Shiki {
+          highlighter <- Highlighter
+          highlighter.tokens(language, code)
+        }
+        if tokens.is_empty() { None } else { Some(colored(language, tokens)) }
+      }
+      _ -> None
+    },
+  )
+}

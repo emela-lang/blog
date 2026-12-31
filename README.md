@@ -33,8 +33,9 @@ It can be a png, jpg, jpeg, gif, webp or avif file. An SVG cannot be used yet.
 
 ### Code
 
-Code in a fence with the language `emel` gets the colors of
-[beryl.vim](https://github.com/Allianaab2m/beryl.vim).
+Code in a fence with a language, such as `emel`, `toml` or `sh`, gets the colors of
+[beryl.vim](https://github.com/Allianaab2m/beryl.vim). It can be any
+[language of Shiki](https://shiki.style/languages). Another one is shown without colors.
 
 ### Cards
 
@@ -48,6 +49,7 @@ With Emela 0.30.0, Node.js and a C compiler:
 
 ```sh
 for pome in press site build; do (cd $pome && emela pome install); done
+npm ci --ignore-scripts
 npx serve $(emela run build/src/site.emel)
 ```
 

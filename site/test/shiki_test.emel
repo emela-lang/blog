@@ -1,0 +1,34 @@
+import Press.Html
+import Press.Markdown
+import Press.Render
+import Std.Clock.{SystemClock}
+import Std.Http.{TestHttp, TestServer}
+import Std.Process.{SystemStderr}
+import Std.State.{State}
+
+import Shiki.{shiki}
+
+fn html(source: String) -> String {
+  offline = TestServer(respond: |_, _| None, sent: [])
+  with State(offline), TestHttp, SystemClock, SystemStderr {
+    Html.to_string(Render.render(Markdown.parse(source), |url| url, [shiki()]))
+  }
+}
+
+@test
+fn known_languages() {
+  made_1 = html("```toml\n# a\nb = \"<c>\"\n```")
+  assert made_1
+    == "<pre><code class=\"language-toml\"><span class=\"hl-comment\"># a</span>\nb = <span class=\"hl-string\">\"&lt;c&gt;\"</span></code></pre>"
+  assert html("```ts\nconst a = 1\n```").contains("<span class=\"hl-keyword\">const</span>")
+  assert html("```rust\nfn main() {}\n```").contains("<span class=\"hl-function\">main</span>")
+}
+
+@test
+fn other_code_stays() {
+  assert html("```emel\nfn\n```") == "<pre><code class=\"language-emel\">fn</code></pre>"
+  assert html("```constructor\nfn\n```")
+    == "<pre><code class=\"language-constructor\">fn</code></pre>"
+  assert html("```\nfn\n```") == "<pre><code>fn</code></pre>"
+  assert html("```toml\n```") == "<pre><code class=\"language-toml\"></code></pre>"
+}

@@ -29,7 +29,7 @@ pub fn render(
   blocks: List[Block],
   image: fn(String) -> String fails {} uses {},
   plugins: List[Plugin],
-) -> Html uses { Clock, Http, Stderr } {
+) -> Html uses { Async, Clock, Http, Io, Stderr } {
   Html.concat(blocks.map(|block| render_block(block, image, plugins)))
 }
 
@@ -37,14 +37,15 @@ fn render_block(
   block: Block,
   image: fn(String) -> String fails {} uses {},
   plugins: List[Plugin],
-) -> Html uses { Clock, Http, Stderr } {
+) -> Html uses { Async, Clock, Http, Io, Stderr } {
   made_by(plugins, block) match {
     Some(html) -> html
     None       -> render_plain(block, image, plugins)
   }
 }
 
-fn made_by(plugins: List[Plugin], block: Block) -> Option[Html] uses { Clock, Http, Stderr } {
+fn made_by(plugins: List[Plugin], block: Block) -> Option[Html]
+  uses { Async, Clock, Http, Io, Stderr } {
   plugins match {
     [] -> None
     [plugin, ..rest] -> (plugin.block)(block) match {
@@ -58,7 +59,7 @@ fn render_plain(
   block: Block,
   image: fn(String) -> String fails {} uses {},
   plugins: List[Plugin],
-) -> Html uses { Clock, Http, Stderr } {
+) -> Html uses { Async, Clock, Http, Io, Stderr } {
   block match {
     Heading(level:, content:) -> level match {
       1 -> <h1>{inlines(content, image)}</h1>
@@ -91,7 +92,7 @@ fn render_items(
   items: List[List[Block]],
   image: fn(String) -> String fails {} uses {},
   plugins: List[Plugin],
-) -> Html uses { Clock, Http, Stderr } {
+) -> Html uses { Async, Clock, Http, Io, Stderr } {
   Html.concat(
     items.map(|blocks| {
       pieces = blocks.map(

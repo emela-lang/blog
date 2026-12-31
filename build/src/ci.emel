@@ -14,6 +14,7 @@ fn main() {
       })
       check("press: tests on js", || emela_project("press") |> test_js)
       check("press: tests on native", || emela_project("press") |> test_native)
+      check("site: tests on js", || emela_project("site") |> test_js)
       check("posts", || emela_project("site") |> emela_js |> pages("posts"))
     })
   }
