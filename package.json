@@ -1,0 +1,8 @@
+{
+  "name": "emela-blog",
+  "private": true,
+  "devDependencies": {
+    "cf": "1.4.0",
+    "wrangler": "4.177.0"
+  }
+}

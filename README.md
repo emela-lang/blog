@@ -43,6 +43,12 @@ npx serve $(emela run build/src/site.emel)
 A post with a mistake stops this, and it tells what is wrong. `emela run build/src/ci.emel` runs all that
 the CI does.
 
+## Where it is served
+
+The CI puts main on Cloudflare Workers, and each pull request from a branch of this repository on a
+Preview. It needs the variable `CLOUDFLARE_ACCOUNT_ID` and the secret `CLOUDFLARE_API_TOKEN`. The domain is
+in the Terraform of the account, not here.
+
 ## What is where
 
 | | |

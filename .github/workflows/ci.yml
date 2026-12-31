@@ -28,3 +28,62 @@ jobs:
       - name: Install the Pomes
         run: for pome in press site build; do (cd "$pome" && emela pome install); done
       - run: emela run build/src/ci.emel
+
+  deploy:
+    needs: ci
+    # Without the variable there is nowhere to deploy to.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.CLOUDFLARE_ACCOUNT_ID != ''
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://blog.emela.dev
+    concurrency: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: emela-lang/setup-emela@v1
+        with:
+          version: ${{ env.EMELA_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install the Pomes
+        run: for pome in press site build; do (cd "$pome" && emela pome install); done
+      - run: npm ci --ignore-scripts
+      - run: emela run build/src/deploy.emel
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+
+  preview:
+    needs: ci
+    # A pull request from a fork gets no secrets, so it has no preview.
+    if: github.event.pull_request.head.repo.full_name == github.repository && vars.CLOUDFLARE_ACCOUNT_ID != ''
+    runs-on: ubuntu-latest
+    environment:
+      name: preview
+      url: ${{ steps.deploy.outputs.url }}
+    concurrency: preview-${{ github.event.number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: emela-lang/setup-emela@v1
+        with:
+          version: ${{ env.EMELA_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install the Pomes
+        run: for pome in press site build; do (cd "$pome" && emela pome install); done
+      - run: npm ci --ignore-scripts
+      - id: deploy
+        run: |
+          emela run build/src/preview.emel > urls.txt
+          cat urls.txt
+          echo "url=$(head -n 1 urls.txt)" >> "$GITHUB_OUTPUT"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          PREVIEW: pr-${{ github.event.number }}

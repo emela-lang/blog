@@ -17,6 +17,13 @@ manifest = "h1:Ql3vK/6qrHckxb2tfNIye+A0wV6/B8nnZgzkzkPSJ3w="
 external = ["cli/src/handover.emel", "src/core/command.emel", "src/core/machine.emel", "src/core/terminal.emel"]
 
 [[pome]]
+path = "github.com/emela-lang/cidery/presses/cloudflare"
+version = "v0.2.0"
+commit = "3c1a119aeb5bbc9e27846b455f0e152e4e5d9d74"
+hash = "h1:8fsT4qcR4cHUQI4Am+aGLacvnO1iWFvtkaLRQh6r0cg="
+manifest = "h1:ygZtBB+YweI7zPgi0MVYGw+z/Z205nz2J+yENeUk3hM="
+
+[[pome]]
 path = "github.com/emela-lang/cidery/presses/js"
 version = "v0.2.0"
 commit = "3c1a119aeb5bbc9e27846b455f0e152e4e5d9d74"

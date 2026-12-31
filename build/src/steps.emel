@@ -11,9 +11,11 @@ import Cidery.Core.Workspace.{StepFailed, Workspace}
 import Cidery.Core.Exec.{exec}
 import Cidery.Emela.{EmelaProject, emela_c_tests, emela_js_tests}
 import Cidery.Emela.TestReport.{read_tests, require_passed}
+import CideryCloudflare.{Deployment}
 import CideryJs.Host.{node}
 import Std.FileSystem.{FileSystem}
 import Std.Path
+import Std.Process.{EXIT_SUCCESS, ExitCode, Stdout}
 
 ## Runs `program`, which is `site/`, with the posts in the directory `posts`. A page whose post is gone
 ## is not in the result, since the directory is empty when the program starts.
@@ -28,6 +30,16 @@ pub fn pages(program: JsModule, posts: String) -> Site
   request = Command.new("node", [ws.locate(module), ws.locate(source), out])
 
   Site(file: runner.make_directory("pages", request, [module, source], NO_OPTIONS, out))
+}
+
+## Prints the URLs of `deployment`, a line for each.
+pub fn show_urls(deployment: Deployment) -> ExitCode uses { Runner } {
+  runner <- Runner
+  runner.last(|| {
+    out <- Stdout
+    deployment.urls.each(|url| out.print_line(url))
+    EXIT_SUCCESS
+  })
 }
 
 ## Runs the tests of `pome` on Node.js.
