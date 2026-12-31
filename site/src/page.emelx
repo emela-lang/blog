@@ -6,6 +6,7 @@ import Press.Html.{
   a,
   article,
   body,
+  button,
   h1,
   h2,
   head,
@@ -16,6 +17,7 @@ import Press.Html.{
   main,
   meta,
   p,
+  script,
   text,
   time,
   title,
@@ -93,9 +95,13 @@ fn page(name: String, description: String, root: String, content: Html) -> Strin
         <meta name="description" content={description} />
         <title>#{name}</title>
         <link rel="stylesheet" href="#{root}style.css" />
+        <script src="#{root}theme.js" />
       </head>
       <body>
-        <header><a href={root}>#{SITE}</a></header>
+        <header>
+          <a href={root}>#{SITE}</a>
+          <button class="theme" label="ライトとダークを切り替える">◐</button>
+        </header>
         <main>{content}</main>
       </body>
     </html>,

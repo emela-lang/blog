@@ -1,0 +1,37 @@
+# The button for light and dark. The colors follow the system until a reader chooses.
+
+## Runs in the head, so that a page does not show in the other colors first. Without it there is no button,
+## as `STYLE` hides it. Choosing what the system has makes the page follow the system again.
+pub const THEME: String = """
+  (() => {
+    const root = document.documentElement;
+    const system = matchMedia("(prefers-color-scheme: dark)");
+    const show = (theme) => { root.style.colorScheme = theme ?? ""; };
+    const read = () => {
+      try {
+        const theme = localStorage.getItem("theme");
+        return theme === "light" || theme === "dark" ? theme : null;
+      } catch {
+        return null;
+      }
+    };
+    const own = () => (system.matches ? "dark" : "light");
+
+    show(read());
+    root.classList.add("has-theme");
+    // Another tab has changed it.
+    addEventListener("storage", () => show(read()));
+    addEventListener("click", (event) => {
+      if (!event.target.closest(".theme")) return;
+      const next = (root.style.colorScheme || own()) === "dark" ? "light" : "dark";
+      const chosen = next === own() ? null : next;
+      show(chosen);
+      try {
+        if (chosen) localStorage.setItem("theme", chosen);
+        else localStorage.removeItem("theme");
+      } catch {
+        // It holds for this page only.
+      }
+    });
+  })();
+  """

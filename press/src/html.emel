@@ -73,6 +73,30 @@ pub fn link(rel: fn() -> String fails {} uses {}, href: fn() -> String fails {} 
   void("link", [attribute("rel", rel()), attribute("href", href())])
 }
 
+## A script from a file. One in the page would not be escaped.
+pub fn script(src: fn() -> String fails {} uses {}) -> Html {
+  element("script", [attribute("src", src())], [])
+}
+
+## A button that does nothing without a script. `label` is its name, for those who do not see it too.
+pub fn button(
+  class: fn() -> String fails {} uses {} = || "",
+  label: fn() -> String fails {} uses {},
+  children: List[fn() -> Html fails {} uses {}],
+) -> Html {
+  name = label()
+  element(
+    "button",
+    [
+      attribute("type", "button"),
+      optional("class", class()),
+      attribute("aria-label", name),
+      attribute("title", name),
+    ],
+    children,
+  )
+}
+
 pub fn img(src: fn() -> String fails {} uses {}, alt: fn() -> String fails {} uses {}) -> Html {
   void("img", [attribute("src", src()), attribute("alt", alt())])
 }

@@ -17,8 +17,27 @@ pub const STYLE: String = """
     line-height: 1.8;
     overflow-wrap: anywhere;
   }
-  body > header { font-weight: 600; }
+  body > header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 600;
+  }
   body > header a { color: inherit; text-decoration: none; }
+  .theme {
+    display: none;
+    margin: -0.5rem;
+    padding: 0.5rem;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: 1.2rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .theme:hover { color: var(--link); }
+  .has-theme .theme { display: block; }
   .posts { margin: 2.5rem 0; padding: 0; list-style: none; }
   .posts li { margin-bottom: 2.5rem; }
   .posts h2 { margin: 0; }
