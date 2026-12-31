@@ -1,4 +1,5 @@
-# Markdown, as far as the blog needs it: headings, paragraphs, lists, fenced code, links and emphasis.
+# Markdown, as far as the blog needs it: headings, paragraphs, lists, fenced code, links,
+# images and emphasis.
 # What it does not know, HTML as well, stays in the text as it was written.
 #
 # It follows CommonMark, except that emphasis may begin and end next to any character that is not
@@ -22,11 +23,53 @@ pub enum Inline {
   Strong(content: List[Inline])
   ## `url` is relative, or begins with `http:`, `https:` or `mailto:`.
   Link(url: String, content: List[Inline])
+  ## `url` is as in `Link`, and `alt` is the text for those who do not see the image.
+  Image(url: String, alt: String)
 }
   derive Eq, Show
 
 pub fn parse(source: String) -> List[Block] {
   blocks(source.split("\r\n").join("\n").split("\n"), [])
+}
+
+## The URLs of the images in `blocks`, in order.
+pub fn images(blocks: List[Block]) -> List[String] {
+  blocks.flat_map(
+    |block| block match {
+      Heading(content:, ..) -> images_in(content)
+      Paragraph(content)    -> images_in(content)
+      Bullets(items:, ..)   -> images(List.flatten(items))
+      Numbered(items:, ..)  -> images(List.flatten(items))
+      CodeBlock(..)         -> []
+    },
+  )
+}
+
+fn images_in(content: List[Inline]) -> List[String] {
+  content.flat_map(
+    |inline| inline match {
+      Image(url:, ..)    -> [url]
+      Emphasis(content)  -> images_in(content)
+      Strong(content)    -> images_in(content)
+      Link(content:, ..) -> images_in(content)
+      Text(_)            -> []
+      CodeSpan(_)        -> []
+    },
+  )
+}
+
+# The words of `content`, without what they look like.
+fn plain(content: List[Inline]) -> String {
+  content.map(
+    |inline| inline match {
+      Image(alt:, ..)    -> alt
+      Emphasis(content)  -> plain(content)
+      Strong(content)    -> plain(content)
+      Link(content:, ..) -> plain(content)
+      Text(text)         -> text
+      CodeSpan(code)     -> code
+    },
+  ).join("")
 }
 
 # Blocks. They are read line by line.
@@ -339,6 +382,16 @@ fn read_inlines(
           read_inlines(rest, c, [], [inline, ..with_words(words, done)], links)
         }
         None -> as_words(chars, size, words, done, links)
+      }
+    }
+    ["!", "[", ..rest] -> {
+      link(rest) match {
+        Some((label, url, after)) -> {
+          alt = plain(read_inlines(label, "", [], [], True))
+          read_inlines(after, ")", [], [Image(url:, alt:), ..with_words(words, done)], links)
+        }
+        # The `[` may still begin a link: `![a [b](c)`.
+        None -> read_inlines(chars.drop(1), "!", ["!", ..words], done, links)
       }
     }
     ["[", ..rest] where links -> {

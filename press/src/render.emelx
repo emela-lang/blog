@@ -1,7 +1,7 @@
 # Markdown as HTML.
 
 import Html
-import Html.{Html, a, code, em, h1, h2, h3, h4, h5, h6, li, ol, p, pre, strong, text, ul}
+import Html.{Html, a, code, em, h1, h2, h3, h4, h5, h6, img, li, ol, p, pre, strong, text, ul}
 import Markdown.{
   Block,
   Bullets,
@@ -9,6 +9,7 @@ import Markdown.{
   CodeSpan,
   Emphasis,
   Heading,
+  Image,
   Inline,
   Link,
   Numbered,
@@ -17,23 +18,24 @@ import Markdown.{
   Text,
 }
 
-pub fn render(blocks: List[Block]) -> Html {
-  Html.concat(blocks.map(render_block))
+## `image` gives the address of an image on the page, out of its URL in the Markdown.
+pub fn render(blocks: List[Block], image: fn(String) -> String fails {} uses {}) -> Html {
+  Html.concat(blocks.map(|block| render_block(block, image)))
 }
 
-fn render_block(block: Block) -> Html {
+fn render_block(block: Block, image: fn(String) -> String fails {} uses {}) -> Html {
   block match {
     Heading(level:, content:) -> level match {
-      1 -> <h1>{inlines(content)}</h1>
-      2 -> <h2>{inlines(content)}</h2>
-      3 -> <h3>{inlines(content)}</h3>
-      4 -> <h4>{inlines(content)}</h4>
-      5 -> <h5>{inlines(content)}</h5>
-      _ -> <h6>{inlines(content)}</h6>
+      1 -> <h1>{inlines(content, image)}</h1>
+      2 -> <h2>{inlines(content, image)}</h2>
+      3 -> <h3>{inlines(content, image)}</h3>
+      4 -> <h4>{inlines(content, image)}</h4>
+      5 -> <h5>{inlines(content, image)}</h5>
+      _ -> <h6>{inlines(content, image)}</h6>
     }
-    Paragraph(content)               -> <p>{inlines(content)}</p>
-    Bullets(tight:, items:)          -> <ul>{render_items(tight, items)}</ul>
-    Numbered(start:, tight:, items:) -> <ol start={start}>{render_items(tight, items)}</ol>
+    Paragraph(content)               -> <p>{inlines(content, image)}</p>
+    Bullets(tight:, items:)          -> <ul>{render_items(tight, items, image)}</ul>
+    Numbered(start:, tight:, items:) -> <ol start={start}>{render_items(tight, items, image)}</ol>
     CodeBlock(language:, code: source) -> {
       class = language.map(|name| "language-#{name}").or("")
       <pre><code class>#{source}</code></pre>
@@ -42,13 +44,17 @@ fn render_block(block: Block) -> Html {
 }
 
 # In a tight list, the text of an item is not in a paragraph.
-fn render_items(tight: Bool, items: List[List[Block]]) -> Html {
+fn render_items(
+  tight: Bool,
+  items: List[List[Block]],
+  image: fn(String) -> String fails {} uses {},
+) -> Html {
   Html.concat(
     items.map(|blocks| {
       pieces = blocks.map(
         |block| block match {
-          Paragraph(content) where tight -> inlines(content)
-          _                              -> render_block(block)
+          Paragraph(content) where tight -> inlines(content, image)
+          _                              -> render_block(block, image)
         },
       )
       <li>{Html.concat(pieces)}</li>
@@ -56,16 +62,17 @@ fn render_items(tight: Bool, items: List[List[Block]]) -> Html {
   )
 }
 
-fn inlines(content: List[Inline]) -> Html {
-  Html.concat(content.map(render_inline))
+fn inlines(content: List[Inline], image: fn(String) -> String fails {} uses {}) -> Html {
+  Html.concat(content.map(|inline| render_inline(inline, image)))
 }
 
-fn render_inline(inline: Inline) -> Html {
+fn render_inline(inline: Inline, image: fn(String) -> String fails {} uses {}) -> Html {
   inline match {
     Text(value)          -> text(value)
     CodeSpan(source)     -> <code>#{source}</code>
-    Emphasis(content)    -> <em>{inlines(content)}</em>
-    Strong(content)      -> <strong>{inlines(content)}</strong>
-    Link(url:, content:) -> <a href={url}>{inlines(content)}</a>
+    Emphasis(content)    -> <em>{inlines(content, image)}</em>
+    Strong(content)      -> <strong>{inlines(content, image)}</strong>
+    Link(url:, content:) -> <a href={url}>{inlines(content, image)}</a>
+    Image(url:, alt:)    -> <img src={image(url)} alt />
   }
 }

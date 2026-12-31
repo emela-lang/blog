@@ -1,5 +1,7 @@
 # Makes the site: reads the posts in one directory and writes the pages to another.
 
+import Std.Command
+import Std.Command.{Command, CommandFailure, OutputTooLarge, ProgramNotFound, UnexpectedExit}
 import Std.FileSystem.{
   FileAccessDenied,
   FileNotFound,
@@ -14,11 +16,11 @@ import Std.Process.{Args, EXIT_FAILURE, EXIT_SUCCESS, ExitCode, Process, Stderr,
 
 import Page
 import Press.Post
-import Press.Post.{InvalidPost}
+import Press.Post.{InvalidPost, Post}
 import Style.{STYLE}
 
 fn main() -> ExitCode
-  fails FileNotFound | FileAccessDenied | NotADirectory | IsADirectory | InvalidText | FileSystemFailure {
+  fails FileNotFound | FileAccessDenied | NotADirectory | IsADirectory | InvalidText | FileSystemFailure | CommandFailure | OutputTooLarge | ProgramNotFound | UnexpectedExit {
   with Process() {
     args <- Args
     err <- Stderr
@@ -32,16 +34,32 @@ fn main() -> ExitCode
   }
 }
 
+# The post in the file `name`, whose images are there.
+fn read_post(from: String, name: String) -> Post
+  fails InvalidPost | FileNotFound | FileAccessDenied | NotADirectory | IsADirectory | InvalidText | FileSystemFailure
+  uses { FileSystem } {
+  fs <- FileSystem
+  post = Post.parse(name, fs.read_text(Path.join(from, name)))
+  dir = Path.join(from, post.slug)
+  # By the names in the directory: on macOS `exists` also finds `A.png` for `a.png`.
+  there = if fs.is_directory(dir) { fs.list_directory(dir) } else { [] }
+  missing = post.images.filter(|image| !there.any(|name| name == image))
+  if missing != [] {
+    fail InvalidPost(file: name, message: "no such image in `#{post.slug}/`: #{missing.join(", ")}")
+  }
+  post
+}
+
 # Writes nothing when a post is not valid, and tells about all of those.
 fn build(from: String, to: String) -> ExitCode
-  fails FileNotFound | FileAccessDenied | NotADirectory | IsADirectory | InvalidText | FileSystemFailure
-  uses { FileSystem, Stdout, Stderr } {
+  fails FileNotFound | FileAccessDenied | NotADirectory | IsADirectory | InvalidText | FileSystemFailure | CommandFailure | OutputTooLarge | ProgramNotFound | UnexpectedExit
+  uses { Command, FileSystem, Stdout, Stderr } {
   fs <- FileSystem
   out <- Stdout
   err <- Stderr
   names = fs.list_directory(from).filter(|name| name.ends_with(".md"))
   read = names.map(|name| {
-    Ok(Post.parse(name, fs.read_text(Path.join(from, name)))) escape {
+    Ok(read_post(from, name)) escape {
       InvalidPost(file:, message:) -> Err(InvalidPost(file:, message:))
     }
   })
@@ -59,6 +77,11 @@ fn build(from: String, to: String) -> ExitCode
       dir = Path.join(to, post.slug)
       fs.create_directory(dir)
       fs.write_text(Path.join(dir, "index.html"), Page.post_page(post))
+      post.images.each(|image| {
+        # FileSystem has only text.
+        copy = ["--", Path.join(Path.join(from, post.slug), image), Path.join(dir, image)]
+        _ = Command.run_success(Command.new("cp", copy))
+      })
       out.print_line(Path.join(dir, "index.html"))
     })
     EXIT_SUCCESS

@@ -25,6 +25,7 @@ pub const STYLE: String = """
   h1 { font-size: 1.8rem; margin-bottom: 0.5rem; }
   h2 { font-size: 1.35rem; }
   h3 { font-size: 1.1rem; }
+  img { max-width: 100%; height: auto; }
   a { color: var(--link); }
   .byline { margin: 0 0 2rem; color: var(--muted); font-size: 0.9rem; }
   code { font-family: ui-monospace, monospace; font-size: 0.9em; }

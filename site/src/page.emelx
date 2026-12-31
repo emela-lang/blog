@@ -21,6 +21,7 @@ import Press.Html.{
   title,
   ul,
 }
+import Press.Post
 import Press.Post.{Post}
 import Press.Render
 import Time.Date
@@ -38,7 +39,7 @@ pub fn post_page(post: Post) -> String {
     content: <article>
       <h1>#{post.title}</h1>
       {byline(post)}
-      {Render.render(post.body)}
+      {Render.render(post.body, |url| Post.image_name(post.slug, url))}
     </article>,
   )
 }

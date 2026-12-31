@@ -6,11 +6,13 @@ import Time.Date.{Date}
 import Yaml
 import Yaml.{SyntaxError}
 
+import Std.Set
 import Markdown
 import Markdown.{Block}
 
 ## `slug` is the name of the file without `.md`, and the page is at `/<slug>/`. `author` is a user name
-## of GitHub.
+## of GitHub. `images` are the names of the image files, which are in the directory `<slug>` next to the
+## post.
 pub type Post(
   slug: String,
   title: String,
@@ -18,6 +20,7 @@ pub type Post(
   date: Date,
   summary: String,
   body: List[Block],
+  images: List[String],
 )
 
 ## `message` is for the author of the post.
@@ -67,7 +70,32 @@ pub fn parse(file: String, source: String) -> Post fails InvalidPost {
       fail InvalidPost(file:, message: "`date` must be a day such as 2027-01-05, and is `#{date}`")
     }
   }
-  Post(slug:, title:, author:, date: day, summary:, body: Markdown.parse(body))
+  body = Markdown.parse(body)
+  urls = Set.to_list(Set.from_list(Markdown.images(body)))
+  wrong = urls.filter(|url| !is_image(slug, url))
+  if wrong != [] {
+    fail InvalidPost(
+      file:,
+      message: "an image must be a png, jpg, jpeg, gif, webp or avif file in `#{slug}/`, and is `#{wrong.join("`, `")}`",
+    )
+  }
+  images = urls.map(|url| image_name(slug, url))
+  Post(slug:, title:, author:, date: day, summary:, body:, images:)
+}
+
+## The name of the file of an image of the post `slug`, out of its URL in the Markdown.
+pub fn image_name(slug: String, url: String) -> String {
+  url.split("#{slug}/").drop(1).join("#{slug}/")
+}
+
+# Whether `url` is a file directly in the directory of the post. An SVG can have a program in it, so it
+# is not among them.
+fn is_image(slug: String, url: String) -> Bool {
+  name = image_name(slug, url)
+  is_name = |c: String| is_slug(c.to_ascii_lowercase()) || c == "_" || c == "."
+  is_kind = [".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif"].any(|end| name.ends_with(end))
+  in_place = url.starts_with("#{slug}/") && !name.starts_with(".")
+  in_place && is_kind && name.chars().all(is_name)
 }
 
 # Whether GitHub allows the user name `name`: up to 39 letters, digits and `-`, which is not at an end.

@@ -65,3 +65,22 @@ fn the_author_is_a_user_of_github() {
   assert by("a/b").contains("`author`")
   assert by("alice-").contains("`author`")
 }
+
+@test
+fn images_are_in_the_directory_of_the_post() {
+  with_image = |url: String| "#{GOOD}\n![x](#{url}) ![x](#{url})"
+  assert Post.parse("a.md", with_image("a/b_1.png")).images == ["b_1.png"]
+  assert Post.image_name("a", "a/a/b.png") == "a/b.png"
+  [
+    "b.png",
+    "b/c.png",
+    "a/../b.png",
+    "a/b/c.png",
+    "/a/b.png",
+    "https://x.dev/b.png",
+    "a/b.svg",
+    "a/.png",
+  ].each(|url| {
+    assert problem("a.md", with_image(url)).contains("an image must be")
+  })
+}

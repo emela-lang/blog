@@ -3,7 +3,7 @@ import Markdown
 import Render
 
 fn html(source: String) -> String {
-  Html.to_string(Render.render(Markdown.parse(source)))
+  Html.to_string(Render.render(Markdown.parse(source), |url| "/x/#{url}"))
 }
 
 @test
@@ -96,6 +96,16 @@ fn links() {
   assert html("[a](../b/#c)") == "<p><a href=\"../b/#c\">a</a></p>"
   assert html("<https://x.dev>") == "<p><a href=\"https://x.dev\">https://x.dev</a></p>"
   assert html("[a] (b) [c") == "<p>[a] (b) [c</p>"
+}
+
+@test
+fn images() {
+  assert html("![a *b* `c`](d.png)") == "<p><img src=\"/x/d.png\" alt=\"a b c\"></p>"
+  assert html("![](d.png)!") == "<p><img src=\"/x/d.png\" alt=\"\">!</p>"
+  assert html("[![a](d.png)](e)") == "<p><a href=\"e\"><img src=\"/x/d.png\" alt=\"a\"></a></p>"
+  assert html("![a](javascript:x) \\![b](c)") == "<p>![a](javascript:x) !<a href=\"c\">b</a></p>"
+  source = "# ![](a)\n- **![](b)**\n\n  1. [![](c)](d)\n\n`![](e)`"
+  assert Markdown.images(Markdown.parse(source)) == ["a", "b", "c"]
 }
 
 @test

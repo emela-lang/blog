@@ -73,6 +73,10 @@ pub fn link(rel: fn() -> String fails {} uses {}, href: fn() -> String fails {} 
   void("link", [attribute("rel", rel()), attribute("href", href())])
 }
 
+pub fn img(src: fn() -> String fails {} uses {}, alt: fn() -> String fails {} uses {}) -> Html {
+  void("img", [attribute("src", src()), attribute("alt", alt())])
+}
+
 pub fn a(
   href: fn() -> String fails {} uses {},
   children: List[fn() -> Html fails {} uses {}],

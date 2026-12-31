@@ -17,8 +17,19 @@ summary: One sentence for the list of posts
 The text. Begin its headings with `##`: the title is the `#`.
 ```
 
-All four are needed. The Markdown has headings, paragraphs, lists, fenced code, links and emphasis.
+All four are needed. The Markdown has headings, paragraphs, lists, fenced code, links, images
+and emphasis.
 Anything else, HTML as well, is shown as it was written.
+
+### Images
+
+Put them in a directory with the name of the post, and write the path from the post:
+
+```markdown
+![What the image shows](2027-01-my-post/diagram.png)
+```
+
+It can be a png, jpg, jpeg, gif, webp or avif file. An SVG cannot be used yet.
 
 ## See it
 
