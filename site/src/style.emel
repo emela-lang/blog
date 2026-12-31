@@ -1,16 +1,18 @@
+# Dark is the palette of beryl.vim (https://github.com/Allianaab2m/beryl.vim). That has no light one, so
+# light is made of the greens of the logo, which are in the palette too.
 pub const STYLE: String = """
   :root {
     color-scheme: light dark;
-    --muted: light-dark(#5c6470, #9aa3af);
-    --surface: light-dark(#f4f5f7, #1d2127);
-    --link: light-dark(#0b62c4, #7db4ff);
+    --muted: light-dark(#55635f, #8db3a8);
+    --surface: light-dark(#e4f4ef, #0d201c);
+    --link: light-dark(#107460, #5fd9bc);
   }
   body {
     max-width: 42rem;
     margin: 0 auto;
     padding: 1.5rem 1rem 4rem;
-    background: light-dark(#fff, #14171b);
-    color: light-dark(#1c2026, #e4e7eb);
+    background: light-dark(#fff, #112b26);
+    color: light-dark(#112b26, #e4f4ef);
     font-family: system-ui, sans-serif;
     line-height: 1.8;
     overflow-wrap: anywhere;
@@ -27,6 +29,7 @@ pub const STYLE: String = """
   h3 { font-size: 1.1rem; }
   img { max-width: 100%; height: auto; }
   a { color: var(--link); }
+  ::selection { background: light-dark(#a9e3d6, #10473c); }
   .byline { margin: 0 0 2rem; color: var(--muted); font-size: 0.9rem; }
   code { font-family: ui-monospace, monospace; font-size: 0.9em; }
   :not(pre) > code { padding: 0.1em 0.3em; border-radius: 4px; background: var(--surface); }
