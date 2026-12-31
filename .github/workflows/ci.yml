@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  EMELA_VERSION: 0.30.0
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: emela-lang/setup-emela@v1
+        with:
+          version: ${{ env.EMELA_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install the Pomes
+        run: for pome in press site build; do (cd "$pome" && emela pome install); done
+      - run: emela run build/src/ci.emel
