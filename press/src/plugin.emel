@@ -1,0 +1,9 @@
+# What a site can add to the look of its posts. A plugin is on when it is in the list that `Render.render`
+# gets.
+
+import Html.{Html}
+import Markdown.{Block}
+
+## `block` gives the HTML of a block, or None to leave it to the next plugin, and after the last one to
+## `Render`. `style` is the CSS for that HTML.
+pub type Plugin(style: String, block: fn(Block) -> Option[Html] fails {} uses {})

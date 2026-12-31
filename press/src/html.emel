@@ -212,6 +212,13 @@ pub fn code(
   element("code", [optional("class", class())], children)
 }
 
+pub fn span(
+  class: fn() -> String fails {} uses {} = || "",
+  children: List[fn() -> Html fails {} uses {}],
+) -> Html {
+  element("span", [optional("class", class())], children)
+}
+
 pub fn em(
   class: fn() -> String fails {} uses {} = || "",
   children: List[fn() -> Html fails {} uses {}],

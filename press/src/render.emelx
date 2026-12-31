@@ -17,13 +17,44 @@ import Markdown.{
   Strong,
   Text,
 }
+import Plugin.{Plugin}
 
-## `image` gives the address of an image on the page, out of its URL in the Markdown.
-pub fn render(blocks: List[Block], image: fn(String) -> String fails {} uses {}) -> Html {
-  Html.concat(blocks.map(|block| render_block(block, image)))
+## `image` gives the address of an image on the page, out of its URL in the Markdown. Of the `plugins`,
+## the first one that has HTML for a block makes it.
+pub fn render(
+  blocks: List[Block],
+  image: fn(String) -> String fails {} uses {},
+  plugins: List[Plugin],
+) -> Html {
+  Html.concat(blocks.map(|block| render_block(block, image, plugins)))
 }
 
-fn render_block(block: Block, image: fn(String) -> String fails {} uses {}) -> Html {
+fn render_block(
+  block: Block,
+  image: fn(String) -> String fails {} uses {},
+  plugins: List[Plugin],
+) -> Html {
+  made_by(plugins, block) match {
+    Some(html) -> html
+    None       -> render_plain(block, image, plugins)
+  }
+}
+
+fn made_by(plugins: List[Plugin], block: Block) -> Option[Html] {
+  plugins match {
+    [] -> None
+    [plugin, ..rest] -> (plugin.block)(block) match {
+      Some(html) -> Some(html)
+      None       -> made_by(rest, block)
+    }
+  }
+}
+
+fn render_plain(
+  block: Block,
+  image: fn(String) -> String fails {} uses {},
+  plugins: List[Plugin],
+) -> Html {
   block match {
     Heading(level:, content:) -> level match {
       1 -> <h1>{inlines(content, image)}</h1>
@@ -33,9 +64,14 @@ fn render_block(block: Block, image: fn(String) -> String fails {} uses {}) -> H
       5 -> <h5>{inlines(content, image)}</h5>
       _ -> <h6>{inlines(content, image)}</h6>
     }
-    Paragraph(content)               -> <p>{inlines(content, image)}</p>
-    Bullets(tight:, items:)          -> <ul>{render_items(tight, items, image)}</ul>
-    Numbered(start:, tight:, items:) -> <ol start={start}>{render_items(tight, items, image)}</ol>
+    Paragraph(content)      -> <p>{inlines(content, image)}</p>
+    Bullets(tight:, items:) -> <ul>{render_items(tight, items, image, plugins)}</ul>
+    Numbered(start:, tight:, items:) -> <ol start={start}>{render_items(
+      tight,
+      items,
+      image,
+      plugins,
+    )}</ol>
     CodeBlock(language:, code: source) -> {
       class = language.map(|name| "language-#{name}").or("")
       <pre><code class>#{source}</code></pre>
@@ -48,13 +84,14 @@ fn render_items(
   tight: Bool,
   items: List[List[Block]],
   image: fn(String) -> String fails {} uses {},
+  plugins: List[Plugin],
 ) -> Html {
   Html.concat(
     items.map(|blocks| {
       pieces = blocks.map(
         |block| block match {
           Paragraph(content) where tight -> inlines(content, image)
-          _                              -> render_block(block, image)
+          _                              -> render_block(block, image, plugins)
         },
       )
       <li>{Html.concat(pieces)}</li>

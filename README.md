@@ -31,6 +31,11 @@ Put them in a directory with the name of the post, and write the path from the p
 
 It can be a png, jpg, jpeg, gif, webp or avif file. An SVG cannot be used yet.
 
+### Code
+
+Code in a fence with the language `emel` gets the colors of
+[beryl.vim](https://github.com/Allianaab2m/beryl.vim).
+
 ## See it
 
 With Emela 0.30.0, Node.js and a C compiler:
@@ -42,6 +47,12 @@ npx serve $(emela run build/src/site.emel)
 
 A post with a mistake stops this, and it tells what is wrong. `emela run build/src/ci.emel` runs all that
 the CI does.
+
+## Plugins
+
+A plugin makes the HTML of the blocks it knows, and brings the CSS for it. Those in the list in
+`site/src/plugins.emel` are on. Without a line there, its blocks look as they do without the plugin.
+`press/src/plugin.emel` tells what one is, and `press/src/highlight.emelx` is an example.
 
 ## Where it is served
 

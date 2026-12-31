@@ -1,0 +1,8 @@
+# The plugins that are on. The first one that knows a block makes its HTML.
+
+import Press.Highlight.{highlight}
+import Press.Plugin.{Plugin}
+
+pub fn plugins() -> List[Plugin] {
+  [highlight()]
+}
