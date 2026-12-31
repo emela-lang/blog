@@ -1,0 +1,129 @@
+# A card in place of a link to a repository on GitHub.
+
+import Std.Clock.{Clock}
+import Std.Dynamic.{Decode, DecodeError}
+import Std.Http.{ConnectionFailed, Http, InvalidUrl, ResponseNotText}
+import Std.Http.Request
+import Std.Http.Request.{Get, Request}
+import Std.Json
+import Std.Json.{SyntaxError}
+import Std.Process.{Stderr}
+import Std.Task
+
+import Html.{Html, a, span, strong, text}
+import Markdown.{Link, Paragraph, Text}
+import Plugin.{Plugin}
+
+# The variables are those of the site.
+const STYLE: String = """
+  .github-card {
+    display: block;
+    margin: 1.5rem 0;
+    padding: 0.8rem 1rem;
+    border: 1px solid light-dark(#a9e3d6, #2a433e);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 0.9rem;
+    text-decoration: none;
+  }
+  .github-card:hover { border-color: var(--link); }
+  .github-card strong { display: block; color: var(--link); font-size: 1rem; }
+  """
+
+const TIMEOUT_MS: Int = 10000
+
+type Repository(full_name: String, description: Option[String], private: Bool)
+  derive Decode
+
+# `message` tells why there is no card.
+error NoRepository(message: String)
+
+## Makes a card of a paragraph that is only `<https://github.com/owner/name>`. GitHub answers more often
+## with a `token`.
+pub fn github_card(token: Option[String]) -> Plugin {
+  Plugin(
+    style: STYLE,
+    block: |block| block match {
+      Paragraph([Link(url:, content: [Text(words)])]) where url == words -> {
+        repository_of(url).and_then(|path| ask(path, token)).map(|repository| card(url, repository))
+      }
+      _ -> None
+    },
+  )
+}
+
+fn card(url: String, repository: Repository) -> Html {
+  <a class="github-card" href={url}>
+    <strong>#{repository.full_name}</strong>
+    <span>#{repository.description.or("")}</span>
+  </a>
+}
+
+# `owner/name`, if `url` is the address of a repository and not of something in it.
+fn repository_of(url: String) -> Option[String] {
+  url.split("/") match {
+    ["https:", "", "github.com", owner, name, ..rest] where rest == [] || rest == [""] -> {
+      if is_name(owner) && is_name(name) { Some("#{owner}/#{name}") } else { None }
+    }
+    _ -> None
+  }
+}
+
+fn is_name(name: String) -> Bool {
+  allowed = "abcdefghijklmnopqrstuvwxyz0123456789-_."
+  name != ""
+    && name != "."
+    && name != ".."
+    && name.to_ascii_lowercase().chars().all(|c| allowed.contains(c))
+}
+
+# None, with a line on Stderr, when there is nothing to show.
+fn ask(path: String, token: Option[String]) -> Option[Repository] uses { Clock, Http, Stderr } {
+  err <- Stderr
+  {
+    answer = Task.timeout(TIMEOUT_MS, || fetch(path, token))
+    Some(answer.or_fail(NoRepository(message: "GitHub took too long")))
+  } escape {
+    NoRepository(message:) -> {
+      err.print_line("warning: no card for #{path}: #{message}")
+      None
+    }
+  }
+}
+
+fn fetch(path: String, token: Option[String]) -> Repository fails NoRepository uses { Http } {
+  http <- Http
+  plain = Request.new(Get, "https://api.github.com/repos/#{path}").add_header(
+    "accept",
+    "application/vnd.github+json",
+  ).add_header("user-agent", "press")
+  request = token match {
+    Some(token) where token != "" -> plain.add_header("authorization", "Bearer #{token}")
+    _                             -> plain
+  }
+  repository: Repository = {
+    response = http.send(request)
+    if response.status != 200 {
+      fail NoRepository(message: "GitHub answered #{response.status}")
+    }
+    Json.decode(response.body)
+  } escape {
+    InvalidUrl(url:)               -> fail NoRepository(message: "#{url} is not a URL")
+    ConnectionFailed(message:, ..) -> fail NoRepository(message:)
+    ResponseNotText(..)            -> fail NoRepository(message: "the answer is not text")
+    SyntaxError(message:, ..) -> {
+      fail NoRepository(message: "the answer is not JSON: #{message}")
+    }
+    DecodeError(expected:, actual:, path:) -> {
+      fail NoRepository(
+        message: "the answer is not a repository: #{DecodeError(expected:, actual:, path:)}",
+      )
+    }
+  }
+  # The token may see more than the readers of the blog.
+  if repository.private {
+    fail NoRepository(message: "it is private")
+  }
+  repository
+}

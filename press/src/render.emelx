@@ -1,5 +1,9 @@
 # Markdown as HTML.
 
+import Std.Clock.{Clock}
+import Std.Http.{Http}
+import Std.Process.{Stderr}
+
 import Html
 import Html.{Html, a, code, em, h1, h2, h3, h4, h5, h6, img, li, ol, p, pre, strong, text, ul}
 import Markdown.{
@@ -25,7 +29,7 @@ pub fn render(
   blocks: List[Block],
   image: fn(String) -> String fails {} uses {},
   plugins: List[Plugin],
-) -> Html {
+) -> Html uses { Clock, Http, Stderr } {
   Html.concat(blocks.map(|block| render_block(block, image, plugins)))
 }
 
@@ -33,14 +37,14 @@ fn render_block(
   block: Block,
   image: fn(String) -> String fails {} uses {},
   plugins: List[Plugin],
-) -> Html {
+) -> Html uses { Clock, Http, Stderr } {
   made_by(plugins, block) match {
     Some(html) -> html
     None       -> render_plain(block, image, plugins)
   }
 }
 
-fn made_by(plugins: List[Plugin], block: Block) -> Option[Html] {
+fn made_by(plugins: List[Plugin], block: Block) -> Option[Html] uses { Clock, Http, Stderr } {
   plugins match {
     [] -> None
     [plugin, ..rest] -> (plugin.block)(block) match {
@@ -54,7 +58,7 @@ fn render_plain(
   block: Block,
   image: fn(String) -> String fails {} uses {},
   plugins: List[Plugin],
-) -> Html {
+) -> Html uses { Clock, Http, Stderr } {
   block match {
     Heading(level:, content:) -> level match {
       1 -> <h1>{inlines(content, image)}</h1>
@@ -64,14 +68,16 @@ fn render_plain(
       5 -> <h5>{inlines(content, image)}</h5>
       _ -> <h6>{inlines(content, image)}</h6>
     }
-    Paragraph(content)      -> <p>{inlines(content, image)}</p>
-    Bullets(tight:, items:) -> <ul>{render_items(tight, items, image, plugins)}</ul>
-    Numbered(start:, tight:, items:) -> <ol start={start}>{render_items(
-      tight,
-      items,
-      image,
-      plugins,
-    )}</ol>
+    Paragraph(content) -> <p>{inlines(content, image)}</p>
+    # Outside of the tags, which take no effects.
+    Bullets(tight:, items:) -> {
+      items = render_items(tight, items, image, plugins)
+      <ul>{items}</ul>
+    }
+    Numbered(start:, tight:, items:) -> {
+      items = render_items(tight, items, image, plugins)
+      <ol start={start}>{items}</ol>
+    }
     CodeBlock(language:, code: source) -> {
       class = language.map(|name| "language-#{name}").or("")
       <pre><code class>#{source}</code></pre>
@@ -85,7 +91,7 @@ fn render_items(
   items: List[List[Block]],
   image: fn(String) -> String fails {} uses {},
   plugins: List[Plugin],
-) -> Html {
+) -> Html uses { Clock, Http, Stderr } {
   Html.concat(
     items.map(|blocks| {
       pieces = blocks.map(

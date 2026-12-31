@@ -78,10 +78,11 @@ pub fn img(src: fn() -> String fails {} uses {}, alt: fn() -> String fails {} us
 }
 
 pub fn a(
+  class: fn() -> String fails {} uses {} = || "",
   href: fn() -> String fails {} uses {},
   children: List[fn() -> Html fails {} uses {}],
 ) -> Html {
-  element("a", [attribute("href", href())], children)
+  element("a", [optional("class", class()), attribute("href", href())], children)
 }
 
 pub fn ol(
