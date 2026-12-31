@@ -1,8 +1,12 @@
 # The plugins that are on. The first one that knows a block makes its HTML.
 
+import Press.GithubCard.{github_card}
 import Press.Highlight.{highlight}
 import Press.Plugin.{Plugin}
+import Std.Env.{Env}
 
-pub fn plugins() -> List[Plugin] {
-  [highlight()]
+pub fn plugins() -> List[Plugin] uses { Env } {
+  env <- Env
+  # Without a token, GitHub answers 60 times an hour.
+  [highlight(), github_card(env.get("GITHUB_TOKEN"))]
 }

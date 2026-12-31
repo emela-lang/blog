@@ -1,9 +1,17 @@
+import Std.Clock.{SystemClock}
+import Std.Http.{TestHttp, TestServer}
+import Std.Process.{SystemStderr}
+import Std.State.{State}
+
 import Html
 import Markdown
 import Render
 
 fn html(source: String) -> String {
-  Html.to_string(Render.render(Markdown.parse(source), |url| "/x/#{url}", []))
+  offline = TestServer(respond: |_, _| None, sent: [])
+  with State(offline), TestHttp, SystemClock, SystemStderr {
+    Html.to_string(Render.render(Markdown.parse(source), |url| "/x/#{url}", []))
+  }
 }
 
 @test

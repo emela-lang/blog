@@ -2,7 +2,8 @@
 name = "github.com/emela-lang/blog/site"
 version = "0.1.0"
 emela = "0.30.0"
-targets = ["js", "native"]
+# Std.Http has no client on native.
+targets = ["js"]
 
 [dependencies]
 "github.com/emela-lang/blog/press" = "v0.1.0"

@@ -1,7 +1,9 @@
 # Makes the site: reads the posts in one directory and writes the pages to another.
 
+import Std.Clock.{Clock}
 import Std.Command
 import Std.Command.{Command, CommandFailure, OutputTooLarge, ProgramNotFound, UnexpectedExit}
+import Std.Env.{Env}
 import Std.FileSystem.{
   FileAccessDenied,
   FileNotFound,
@@ -11,6 +13,7 @@ import Std.FileSystem.{
   IsADirectory,
   NotADirectory,
 }
+import Std.Http.{Http}
 import Std.Path
 import Std.Process.{Args, EXIT_FAILURE, EXIT_SUCCESS, ExitCode, Process, Stderr, Stdout}
 
@@ -18,6 +21,7 @@ import Page
 import Plugins.{plugins}
 import Press.Post
 import Press.Post.{InvalidPost, Post}
+import Press.Render
 import Style.{STYLE}
 
 fn main() -> ExitCode
@@ -54,7 +58,7 @@ fn read_post(from: String, name: String) -> Post
 # Writes nothing when a post is not valid, and tells about all of those.
 fn build(from: String, to: String) -> ExitCode
   fails FileNotFound | FileAccessDenied | NotADirectory | IsADirectory | InvalidText | FileSystemFailure | CommandFailure | OutputTooLarge | ProgramNotFound | UnexpectedExit
-  uses { Command, FileSystem, Stdout, Stderr } {
+  uses { Clock, Command, Env, FileSystem, Http, Stdout, Stderr } {
   fs <- FileSystem
   out <- Stdout
   err <- Stderr
@@ -70,7 +74,8 @@ fn build(from: String, to: String) -> ExitCode
     EXIT_FAILURE
   } else {
     fs.create_directory(to)
-    styles = [STYLE, ..plugins().map(|plugin| plugin.style)]
+    plugins = plugins()
+    styles = [STYLE, ..plugins.map(|plugin| plugin.style)]
     fs.write_text(Path.join(to, "style.css"), "#{styles.join("\n")}\n")
     # The newest first, and those of one day by name.
     posts = read.filter_map(|post| post.ok()).sort_by(|a, b| Ord.compare(b.date, a.date))
@@ -79,7 +84,8 @@ fn build(from: String, to: String) -> ExitCode
     posts.each(|post| {
       dir = Path.join(to, post.slug)
       fs.create_directory(dir)
-      fs.write_text(Path.join(dir, "index.html"), Page.post_page(post))
+      content = Render.render(post.body, |url| Post.image_name(post.slug, url), plugins)
+      fs.write_text(Path.join(dir, "index.html"), Page.post_page(post, content))
       post.images.each(|image| {
         # FileSystem has only text.
         copy = ["--", Path.join(Path.join(from, post.slug), image), Path.join(dir, image)]

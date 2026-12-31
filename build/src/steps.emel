@@ -4,7 +4,7 @@ import Cidery.CCompile.{cc}
 import Cidery.Core.Artifacts.{Artifact, JsModule, Site}
 import Cidery.Core.Command
 import Cidery.Core.Machine.{Machine}
-import Cidery.Core.Options.{NO_OPTIONS}
+import Cidery.Core.Options.{NO_OPTIONS, Options}
 import Cidery.Core.Runner.{Runner}
 import Cidery.Core.Workspace
 import Cidery.Core.Workspace.{StepFailed, Workspace}
@@ -18,7 +18,8 @@ import Std.Path
 import Std.Process.{EXIT_SUCCESS, ExitCode, Stdout}
 
 ## Runs `program`, which is `site/`, with the posts in the directory `posts`. A page whose post is gone
-## is not in the result, since the directory is empty when the program starts.
+## is not in the result, since the directory is empty when the program starts. It always runs, because its
+## plugins may ask other sites.
 pub fn pages(program: JsModule, posts: String) -> Site
   fails StepFailed
   uses { FileSystem, Machine, Runner, Workspace } {
@@ -29,7 +30,8 @@ pub fn pages(program: JsModule, posts: String) -> Site
   out = Path.join(ws.output("pages", [posts]), "site")
   request = Command.new("node", [ws.locate(module), ws.locate(source), out])
 
-  Site(file: runner.make_directory("pages", request, [module, source], NO_OPTIONS, out))
+  options = Options(unknown: True, ..NO_OPTIONS)
+  Site(file: runner.make_directory("pages", request, [module, source], options, out))
 }
 
 ## Prints the URLs of `deployment`, a line for each.

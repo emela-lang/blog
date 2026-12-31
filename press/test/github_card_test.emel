@@ -1,0 +1,121 @@
+import Std.Clock.{Clock, SystemClock, TestClock}
+import Std.Http.{Http, TestHttp, TestServer}
+import Std.Instant
+import Std.Http.Request
+import Std.Http.Request.{Request}
+import Std.Http.Response
+import Std.Http.Response.{Response}
+import Std.Process.{StderrText, TestStderr}
+import Std.State.{State}
+
+import GithubCard.{github_card}
+import Html
+import Markdown
+import Render
+
+const URL: String = "https://github.com/emela-lang/cidery"
+
+const LINK: String = "<p><a href=\"https://github.com/emela-lang/cidery\">https://github.com/emela-lang/cidery</a></p>"
+
+# The HTML, the warnings, and what GitHub was asked, when its answer is `answer`.
+fn made(
+  source: String,
+  token: Option[String],
+  answer: Option[Response],
+) -> (String, String, List[Request]) {
+  server = TestServer(respond: |_, _| answer, sent: [])
+  with State(server), TestHttp, State(StderrText("")), TestStderr, SystemClock {
+    html = Html.to_string(Render.render(Markdown.parse(source), |url| url, [github_card(token)]))
+    server <- State[TestServer]
+    warnings <- State[StderrText]
+    (html, warnings.get().text, server.get().sent)
+  }
+}
+
+fn repository(description: String, private: String) -> Option[Response] {
+  body = "{\"full_name\": \"emela-lang/cidery\", \"description\": #{description}, \"private\": #{private}, \"id\": 1}"
+  Some(Response.new(200, body))
+}
+
+@test
+fn a_card() {
+  (html, warnings, sent) = made("<#{URL}>", None, repository("\"a <b>\"", "false"))
+  assert html.starts_with("<a class=\"github-card\" href=\"#{URL}\">")
+  assert html.contains("<strong>emela-lang/cidery</strong>")
+  assert html.contains("a &lt;b&gt;")
+  assert warnings == ""
+  assert sent.map(|request| request.url) == ["https://api.github.com/repos/emela-lang/cidery"]
+  assert sent.all(|request| request.header("authorization") == None)
+}
+
+@test
+fn without_a_description() {
+  (html, warnings, _) = made("<#{URL}/>", None, repository("null", "false"))
+  assert html.contains("<strong>emela-lang/cidery</strong>")
+  assert warnings == ""
+}
+
+@test
+fn a_token() {
+  (_, _, sent) = made("<#{URL}>", Some("t"), repository("null", "false"))
+  assert sent.map(|request| request.header("authorization")) == [Some("Bearer t")]
+  (_, _, sent) = made("<#{URL}>", Some(""), repository("null", "false"))
+  assert sent.map(|request| request.header("authorization")) == [None]
+}
+
+@test
+fn a_link_when_there_is_no_answer() {
+  [
+    (None, "TestServer returned no response"),
+    (Some(Response.new(404, "{}")), "GitHub answered 404"),
+    (Some(Response.new(200, "<html>")), "not JSON"),
+    (Some(Response.new(200, "{}")), "not a repository"),
+    (repository("\"secret\"", "true"), "it is private"),
+  ].each(|(answer, reason)| {
+    (html, warnings, _) = made("<#{URL}>", Some("t"), answer)
+    assert html == LINK
+    assert warnings.starts_with("warning: no card for emela-lang/cidery: ")
+    assert warnings.contains(reason)
+    assert !warnings.contains("secret")
+  })
+}
+
+# GitHub, when it takes a minute.
+dyn handler Slow() -> Http {
+  with clock = Clock {
+    provide {
+      fn send(_) {
+        clock.sleep(60000)
+        Response.new(500, "")
+      }
+    }
+  }
+}
+
+@test
+fn a_link_when_the_answer_takes_too_long() {
+  start = Instant.from_unix_milliseconds(Int64.from_int(0))
+  with State(start), TestClock, Slow(), State(StderrText("")), TestStderr {
+    html = Render.render(Markdown.parse("<#{URL}>"), |url| url, [github_card(None)])
+    assert Html.to_string(html) == LINK
+    warnings <- State[StderrText]
+    assert warnings.get().text.contains("too long")
+  }
+}
+
+@test
+fn other_links_stay() {
+  [
+    "see <#{URL}>",
+    "[Cidery](#{URL})",
+    "<#{URL}/issues>",
+    "<https://github.com/emela-lang>",
+    "<https://github.com/emela-lang/..>",
+    "<https://github.com/emela-lang/a?b>",
+    "<https://example.com/emela-lang/cidery>",
+  ].each(|source| {
+    (html, _, sent) = made(source, None, repository("null", "false"))
+    assert !html.contains("github-card")
+    assert sent == []
+  })
+}

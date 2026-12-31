@@ -28,6 +28,8 @@ jobs:
       - name: Install the Pomes
         run: for pome in press site build; do (cd "$pome" && emela pome install); done
       - run: emela run build/src/ci.emel
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
   deploy:
     needs: ci
@@ -55,6 +57,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
 
   preview:
     needs: ci
@@ -86,4 +89,5 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
           PREVIEW: pr-${{ github.event.number }}

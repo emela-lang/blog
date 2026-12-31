@@ -1,5 +1,6 @@
 # Press, what the blog is made with: HTML for markup, Markdown, and posts.
 
+import GithubCard
 import Highlight
 import Html
 import Markdown
