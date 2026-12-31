@@ -28,7 +28,7 @@ import Time.Date
 
 const SITE: String = "Emela Blog"
 
-const ABOUT: String = "Emela を作っている人たちのブログ"
+const ABOUT: String = "Emela Lang 公式 Blog"
 
 ## The page of `post`, which is one directory below the root of the site.
 ## `content` is the HTML of its body.
