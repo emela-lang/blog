@@ -6,5 +6,8 @@ export default defineConfig({
 		name: "emela-blog",
 		compatibilityDate: "2026-10-01",
 		assets: { notFoundHandling: "404-page" },
+		// As in the Terraform: only the domain serves the site, and workers.dev the Previews.
+		workersDev: false,
+		previewUrls: true,
 	},
 });
