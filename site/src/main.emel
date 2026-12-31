@@ -73,6 +73,7 @@ fn build(from: String, to: String) -> ExitCode
     # The newest first, and those of one day by name.
     posts = read.filter_map(|post| post.ok()).sort_by(|a, b| Ord.compare(b.date, a.date))
     fs.write_text(Path.join(to, "index.html"), Page.index_page(posts))
+    fs.write_text(Path.join(to, "404.html"), Page.not_found_page())
     posts.each(|post| {
       dir = Path.join(to, post.slug)
       fs.create_directory(dir)

@@ -54,6 +54,19 @@ pub fn index_page(posts: List[Post]) -> String {
   )
 }
 
+## The page for an address that has none. It is served at any depth, so its links begin at the root.
+pub fn not_found_page() -> String {
+  page(
+    name: "ページがありません | #{SITE}",
+    description: ABOUT,
+    root: "/",
+    content: <article>
+      <h1>ページがありません</h1>
+      <p><a href="/">記事の一覧</a></p>
+    </article>,
+  )
+}
+
 fn entry(post: Post) -> Html {
   <li>
     <h2><a href="./#{post.slug}/">#{post.title}</a></h2>

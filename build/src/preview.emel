@@ -1,0 +1,20 @@
+# Puts the site on a Preview, whose name is in `PREVIEW`, such as `pr-12`.
+
+import Cidery.Core.Local.{Local}
+import Cidery.Emela.{emela_js, emela_project}
+import CideryCloudflare.{deploy_preview, site_preview}
+import Std.Env.{Env}
+import Steps.{pages, show_urls}
+
+fn main() {
+  with Local() {
+    env <- Env
+    name = env.get("PREVIEW").or("local")
+    emela_project("site")
+      |> emela_js
+      |> pages("posts")
+      |> site_preview(".")
+      |> deploy_preview(name)
+      |> show_urls
+  }
+}

@@ -1,0 +1,17 @@
+# Puts the site on Cloudflare Workers. The CI runs it after `ci.emel` has passed on main.
+
+import Cidery.Core.Local.{Local}
+import Cidery.Emela.{emela_js, emela_project}
+import CideryCloudflare.{deploy, site_build}
+import Steps.{pages, show_urls}
+
+fn main() {
+  with Local() {
+    emela_project("site")
+      |> emela_js
+      |> pages("posts")
+      |> site_build(".")
+      |> deploy([])
+      |> show_urls
+  }
+}
