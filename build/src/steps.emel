@@ -1,0 +1,43 @@
+# The steps of the pipelines here that are not from Cidery.
+
+import Cidery.CCompile.{cc}
+import Cidery.Core.Artifacts.{Artifact, JsModule, Site}
+import Cidery.Core.Command
+import Cidery.Core.Machine.{Machine}
+import Cidery.Core.Options.{NO_OPTIONS}
+import Cidery.Core.Runner.{Runner}
+import Cidery.Core.Workspace
+import Cidery.Core.Workspace.{StepFailed, Workspace}
+import Cidery.Core.Exec.{exec}
+import Cidery.Emela.{EmelaProject, emela_c_tests, emela_js_tests}
+import Cidery.Emela.TestReport.{read_tests, require_passed}
+import CideryJs.Host.{node}
+import Std.FileSystem.{FileSystem}
+import Std.Path
+
+## Runs `program`, which is `site/`, with the posts in the directory `posts`. A page whose post is gone
+## is not in the result, since the directory is empty when the program starts.
+pub fn pages(program: JsModule, posts: String) -> Site
+  fails StepFailed
+  uses { FileSystem, Machine, Runner, Workspace } {
+  ws <- Workspace
+  runner <- Runner
+  module = Artifact.file(program)
+  source = Workspace.directory("pages", posts)
+  out = Path.join(ws.output("pages", [posts]), "site")
+  request = Command.new("node", [ws.locate(module), ws.locate(source), out])
+
+  Site(file: runner.make_directory("pages", request, [module, source], NO_OPTIONS, out))
+}
+
+## Runs the tests of `pome` on Node.js.
+pub fn test_js(pome: EmelaProject) {
+  tests = emela_js_tests(pome)
+  tests.program |> node([]) |> read_tests(tests.plan) |> require_passed
+}
+
+## Runs the tests of `pome` as an executable.
+pub fn test_native(pome: EmelaProject) {
+  tests = emela_c_tests(pome)
+  tests.program |> cc |> exec([]) |> read_tests(tests.plan) |> require_passed
+}

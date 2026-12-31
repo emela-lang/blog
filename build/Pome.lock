@@ -1,0 +1,24 @@
+# Written by `emela pome`. Do not edit.
+version = 1
+
+[[pome]]
+path = "github.com/emela-lang/blush"
+version = "v0.1.0"
+commit = "fc1191430a08539e1fb400fbd4ea7ec4c5816555"
+hash = "h1:bgVhG3Z1uJVvAtsfYSfe2tPxxrjdcY03Z6Vtn6sEYSU="
+manifest = "h1:Z7uvUf+7nycO3HvlyWsIPeWsqPM10a7CsDLdX8jiT58="
+
+[[pome]]
+path = "github.com/emela-lang/cidery"
+version = "v0.2.0"
+commit = "3c1a119aeb5bbc9e27846b455f0e152e4e5d9d74"
+hash = "h1:j8vaTrDrF/6zWU5AwXzaKDCN8awlTYhOMvBuejUM88o="
+manifest = "h1:Ql3vK/6qrHckxb2tfNIye+A0wV6/B8nnZgzkzkPSJ3w="
+external = ["cli/src/handover.emel", "src/core/command.emel", "src/core/machine.emel", "src/core/terminal.emel"]
+
+[[pome]]
+path = "github.com/emela-lang/cidery/presses/js"
+version = "v0.2.0"
+commit = "3c1a119aeb5bbc9e27846b455f0e152e4e5d9d74"
+hash = "h1:nsqFn/W3X1lf0eW3erkCp3IuYXps7Oc54Bo9CENXti0="
+manifest = "h1:LK/xmI1i1NN5TokpxNvgaRwU+sw3HXZ7CP9rsjR+Yy0="

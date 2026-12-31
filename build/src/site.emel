@@ -1,0 +1,12 @@
+# Makes the files of the site, and prints the directory that they are in.
+
+import Cidery.Core.Local.{Local}
+import Cidery.Core.Report.{show_path}
+import Cidery.Emela.{emela_js, emela_project}
+import Steps.{pages}
+
+fn main() {
+  with Local() {
+    emela_project("site") |> emela_js |> pages("posts") |> show_path
+  }
+}

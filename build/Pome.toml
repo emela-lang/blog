@@ -1,0 +1,12 @@
+[pome]
+name = "github.com/emela-lang/blog/build"
+version = "0.1.0"
+emela = "0.30.0"
+targets = ["js", "native"]
+
+[dependencies]
+"github.com/emela-lang/cidery" = "v0.2.0"
+"github.com/emela-lang/cidery/presses/js" = "v0.2.0"
+
+[external]
+allow = ["github.com/emela-lang/cidery"]

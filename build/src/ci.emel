@@ -1,0 +1,20 @@
+# What has to pass before a pull request is merged. All of it runs, also after a check has failed.
+
+import Cidery.Core.Checks.{check, checks}
+import Cidery.Core.Local.{Local}
+import Cidery.Emela.{emela_check, emela_format_check, emela_js, emela_project}
+import Steps.{pages, test_js, test_native}
+
+fn main() {
+  with Local() {
+    checks(|| {
+      ["press", "site", "build"].each(|pome| {
+        check("#{pome}: format", || emela_project(pome) |> emela_format_check)
+        _ = check("#{pome}: errors", || emela_project(pome) |> emela_check)
+      })
+      check("press: tests on js", || emela_project("press") |> test_js)
+      check("press: tests on native", || emela_project("press") |> test_native)
+      check("posts", || emela_project("site") |> emela_js |> pages("posts"))
+    })
+  }
+}

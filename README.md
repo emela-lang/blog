@@ -33,13 +33,15 @@ It can be a png, jpg, jpeg, gif, webp or avif file. An SVG cannot be used yet.
 
 ## See it
 
-With Emela 0.30.0 and Node.js:
+With Emela 0.30.0, Node.js and a C compiler:
 
 ```sh
-(cd site && emela pome install)
-emela run site -- posts dist
-npx serve dist
+for pome in press site build; do (cd $pome && emela pome install); done
+npx serve $(emela run build/src/site.emel)
 ```
+
+A post with a mistake stops this, and it tells what is wrong. `emela run build/src/ci.emel` runs all that
+the CI does.
 
 ## What is where
 
@@ -48,3 +50,4 @@ npx serve dist
 | `posts/` | The posts |
 | `press/` | The library: HTML for markup, Markdown, and the reader of posts |
 | `site/` | The pages, in `src/page.emelx`, and the program that writes them |
+| `build/` | The pipelines, with [Cidery](https://github.com/emela-lang/cidery) |
