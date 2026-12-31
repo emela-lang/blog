@@ -8,7 +8,7 @@ targets = ["js", "native"]
 # Only for x/yaml, whose v0.2.5 asks for v0.1.3, which emela 0.30 does not compile.
 "github.com/emela-lang/x/base64" = "v0.1.4"
 "github.com/emela-lang/x/time" = "v0.1.5"
-"github.com/emela-lang/x/yaml" = "v0.2.5"
+"github.com/emela-lang/x/yaml" = "v0.2.6"
 
 [experimental]
 markup = true
