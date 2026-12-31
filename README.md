@@ -60,6 +60,11 @@ A plugin makes the HTML of the blocks it knows, and brings the CSS for it. Those
 `site/src/plugins.emel` are on. Without a line there, its blocks look as they do without the plugin.
 `press/src/plugin.emel` tells what one is, and `press/src/highlight.emelx` is an example.
 
+## Light and dark
+
+The colors follow the system, and the button at the top changes them. `site/src/theme.emel` has its script,
+the only one on the pages.
+
 ## Where it is served
 
 The CI puts main on Cloudflare Workers, and each pull request from a branch of this repository on a
